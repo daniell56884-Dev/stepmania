@@ -244,7 +244,7 @@ MutexImpl *MakeMutex( RageMutex *pParent )
 
 /* Check if condattr_setclock is supported, and supports the clock that
  * RageTimer selected. */
-#if defined(UNIX)
+#if defined(UNIX) && !defined(IOS)
 #include <dlfcn.h>
 #include "arch/ArchHooks/ArchHooks_Unix.h"
 #endif
@@ -254,7 +254,7 @@ namespace
 	CONDATTR_SET_CLOCK g_CondattrSetclock = nullptr;
 	bool bInitialized = false;
 
-#if defined(UNIX)
+#if defined(UNIX) && !defined(IOS)
 	clockid_t GetClock()
 	{
 		return ArchHooks_Unix::GetClock();
@@ -301,7 +301,7 @@ namespace
 			dlclose( pLib );
 		pLib = nullptr;
 	}
-#elif defined(MACOSX)
+#elif defined(MACOSX) || defined(IOS)
 	void InitMonotonic() { bInitialized = true; }
 	clockid_t GetClock() { return CLOCK_MONOTONIC; }
 #else

@@ -1,10 +1,20 @@
 #include "global.h"
 #include "LowLevelWindow.h"
 #include "arch/arch_default.h"
+#include "RageDisplay.h"
 
 LowLevelWindow *LowLevelWindow::Create()
 {
 	return new ARCH_LOW_LEVEL_WINDOW;
+}
+
+void LowLevelWindow::GetOutputViewport( int &x, int &y, int &w, int &h ) const
+{
+	const ActualVideoModeParams params = GetActualVideoModeParams();
+	x = 0;
+	y = 0;
+	w = params.windowWidth;
+	h = params.windowHeight;
 }
 
 /*

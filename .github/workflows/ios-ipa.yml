@@ -1,0 +1,39 @@
+name: iOS IPA
+
+# Builds an unsigned StepMania.ipa for iPhone (including the foldable iPhone
+# Duo) and iPad. Download it from the run's "Artifacts" section and install it
+# with Sideloadly or AltStore (see Build/ios/README.md).
+
+on:
+  workflow_dispatch:
+  push:
+    paths-ignore: [ '**.md' ]
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Fetch submodules (FFmpeg is not needed on iOS)
+        run: |
+          for m in extern/IXWebSocket extern/ogg extern/libtomcrypt extern/vorbis \
+                   extern/zlib extern/libtommath extern/libpng extern/mbedtls; do
+            git submodule update --init --depth 1 "$m"
+          done
+
+      - name: Install tools
+        run: brew install ninja || true
+
+      - name: Build
+        run: bash Build/ios/build.sh
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: StepMania-iOS
+          path: build-ios/StepMania.ipa
+          if-no-files-found: error

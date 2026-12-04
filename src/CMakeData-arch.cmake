@@ -43,6 +43,9 @@ if(WIN32)
               "arch/Sound/RageSoundDriver_DSound_Software.h"
               "arch/Sound/RageSoundDriver_WaveOut.h"
               "arch/Sound/RageSoundDriver_WDMKS.h")
+elseif(SM_IOS)
+  list(APPEND SMDATA_ARCH_SOUND_SRC "arch/Sound/RageSoundDriver_iOS.mm")
+  list(APPEND SMDATA_ARCH_SOUND_HPP "arch/Sound/RageSoundDriver_iOS.h")
 elseif(APPLE)
   list(APPEND SMDATA_ARCH_SOUND_SRC "arch/Sound/RageSoundDriver_AU.mm")
   list(APPEND SMDATA_ARCH_SOUND_HPP "arch/Sound/RageSoundDriver_AU.h")
@@ -80,9 +83,11 @@ source_group("Arch Specific\\\\Sound"
 
 list(APPEND SMDATA_ARCH_MOVIE_TEXTURE_SRC
             "arch/MovieTexture/MovieTexture.cpp"
-            "arch/MovieTexture/MovieTexture_FFMpeg.cpp"
             "arch/MovieTexture/MovieTexture_Generic.cpp"
             "arch/MovieTexture/MovieTexture_Null.cpp")
+if(WITH_FFMPEG)
+  list(APPEND SMDATA_ARCH_MOVIE_TEXTURE_SRC "arch/MovieTexture/MovieTexture_FFMpeg.cpp")
+endif()
 
 list(APPEND SMDATA_ARCH_MOVIE_TEXTURE_HPP
             "arch/MovieTexture/MovieTexture.h"
@@ -107,6 +112,8 @@ if(WIN32)
               "arch/MemoryCard/MemoryCardDriverThreaded_Windows.cpp")
   list(APPEND SMDATA_ARCH_MEMORY_HPP
               "arch/MemoryCard/MemoryCardDriverThreaded_Windows.h")
+elseif(SM_IOS)
+  # No USB memory cards on iOS.
 elseif(APPLE)
   list(APPEND SMDATA_ARCH_MEMORY_SRC
               "arch/MemoryCard/MemoryCardDriverThreaded_MacOSX.cpp")
@@ -132,6 +139,11 @@ if(WIN32)
               "arch/LowLevelWindow/LowLevelWindow_Win32.cpp")
   list(APPEND SMDATA_ARCH_LOWLEVEL_HPP
               "arch/LowLevelWindow/LowLevelWindow_Win32.h")
+elseif(SM_IOS OR WITH_SDL)
+  list(APPEND SMDATA_ARCH_LOWLEVEL_SRC
+              "arch/LowLevelWindow/LowLevelWindow_SDL.cpp")
+  list(APPEND SMDATA_ARCH_LOWLEVEL_HPP
+              "arch/LowLevelWindow/LowLevelWindow_SDL.h")
 elseif(APPLE)
   list(APPEND SMDATA_ARCH_LOWLEVEL_SRC
               "arch/LowLevelWindow/LowLevelWindow_MacOSX.mm")
@@ -161,7 +173,12 @@ if(WIN32)
     APPEND SMDATA_ARCH_LOADING_HPP "arch/LoadingWindow/LoadingWindow_Win32.h")
 else()
   list(APPEND SMDATA_ARCH_LOADING_HPP "arch/LoadingWindow/LoadingWindow_Null.h")
-  if(APPLE)
+  if(SM_IOS OR WITH_SDL)
+    list(APPEND SMDATA_ARCH_LOADING_SRC
+                "arch/LoadingWindow/LoadingWindow_SDL.cpp")
+    list(APPEND SMDATA_ARCH_LOADING_HPP
+                "arch/LoadingWindow/LoadingWindow_SDL.h")
+  elseif(APPLE)
     list(APPEND SMDATA_ARCH_LOADING_SRC
                 "arch/LoadingWindow/LoadingWindow_MacOSX.mm")
     list(APPEND SMDATA_ARCH_LOADING_HPP
@@ -278,6 +295,9 @@ if(WIN32)
     list(APPEND SMDATA_ARCH_INPUT_HPP
                 "arch/InputHandler/InputHandler_SextetStream.h")
   endif()
+elseif(SM_IOS)
+  list(APPEND SMDATA_ARCH_INPUT_SRC "arch/InputHandler/InputHandler_SDL.cpp")
+  list(APPEND SMDATA_ARCH_INPUT_HPP "arch/InputHandler/InputHandler_SDL.h")
 elseif(APPLE)
   list(APPEND SMDATA_ARCH_INPUT_SRC
               "arch/InputHandler/InputHandler_MacOSX_HID.mm")
@@ -302,6 +322,10 @@ else() # Unix/Linux
     list(APPEND SMDATA_ARCH_INPUT_SRC "arch/InputHandler/InputHandler_X11.cpp")
     list(APPEND SMDATA_ARCH_INPUT_HPP "arch/InputHandler/InputHandler_X11.h")
   endif()
+  if(WITH_SDL)
+    list(APPEND SMDATA_ARCH_INPUT_SRC "arch/InputHandler/InputHandler_SDL.cpp")
+    list(APPEND SMDATA_ARCH_INPUT_HPP "arch/InputHandler/InputHandler_SDL.h")
+  endif()
 endif()
 
 source_group("Arch Specific\\\\Input Handler"
@@ -317,6 +341,8 @@ list(APPEND SMDATA_ARCH_DIALOG_HPP "arch/Dialog/Dialog.h"
 if(WIN32)
   list(APPEND SMDATA_ARCH_DIALOG_SRC "arch/Dialog/DialogDriver_Win32.cpp")
   list(APPEND SMDATA_ARCH_DIALOG_HPP "arch/Dialog/DialogDriver_Win32.h")
+elseif(SM_IOS)
+  # Errors go to the log; there is no blocking dialog on iOS.
 elseif(APPLE)
   list(APPEND SMDATA_ARCH_DIALOG_SRC "arch/Dialog/DialogDriver_MacOSX.cpp")
   list(APPEND SMDATA_ARCH_DIALOG_HPP "arch/Dialog/DialogDriver_MacOSX.h")
@@ -330,7 +356,11 @@ source_group("Arch Specific\\\\Dialog"
 list(APPEND SMDATA_ARCH_HOOKS_SRC "arch/ArchHooks/ArchHooks.cpp")
 list(APPEND SMDATA_ARCH_HOOKS_HPP "arch/ArchHooks/ArchHooks.h")
 
-if(NOT APPLE)
+if(SM_IOS)
+  list(APPEND SMDATA_ARCH_HOOKS_SRC "arch/ArchHooks/ArchHooksUtil.cpp"
+              "arch/ArchHooks/ArchHooks_iOS.mm")
+  list(APPEND SMDATA_ARCH_HOOKS_HPP "arch/ArchHooks/ArchHooks_iOS.h")
+elseif(NOT APPLE)
   list(APPEND SMDATA_ARCH_HOOKS_SRC "arch/ArchHooks/ArchHooksUtil.cpp")
   if(WIN32)
     list(APPEND SMDATA_ARCH_HOOKS_SRC "arch/ArchHooks/ArchHooks_Win32.cpp"
@@ -340,10 +370,10 @@ if(NOT APPLE)
     list(APPEND SMDATA_ARCH_HOOKS_SRC "arch/ArchHooks/ArchHooks_Unix.cpp")
     list(APPEND SMDATA_ARCH_HOOKS_HPP "arch/ArchHooks/ArchHooks_Unix.h")
   endif(WIN32)
-else(NOT APPLE)
+else()
   list(APPEND SMDATA_ARCH_HOOKS_SRC "arch/ArchHooks/ArchHooks_MacOSX.mm")
   list(APPEND SMDATA_ARCH_HOOKS_HPP "arch/ArchHooks/ArchHooks_MacOSX.h")
-endif(NOT APPLE)
+endif()
 
 source_group("Arch Specific\\\\Arch Hooks"
              FILES

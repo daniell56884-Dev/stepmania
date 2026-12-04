@@ -42,7 +42,7 @@ list(APPEND SMDATA_ALL_FILES_HPP
             ${SMDATA_OS_HPP}
             ${SMDATA_FILE_TYPES_HPP})
 
-if(NOT APPLE)
+if(NOT APPLE OR SM_IOS)
   list(APPEND SMDATA_ALL_FILES_SRC "Main.cpp")
   source_group("" FILES "Main.cpp")
 endif()
@@ -189,6 +189,47 @@ if(WIN32)
         "${SM_PROGRAM_DIR}/$<$<CONFIG:DEBUG>:${SM_NAME_DEBUG}>$<$<CONFIG:MINSIZEREL>:${SM_NAME_MINSIZEREL}>$<$<CONFIG:RELWITHDEBINFO>:${SM_NAME_RELWITHDEBINFO}>$<$<CONFIG:RELEASE>:${SM_NAME_RELEASE}>.vdi"
       COMMENT "Generating file to allow for easier stack traces.")
   endif()
+elseif(SM_IOS)
+  target_compile_definitions("${SM_EXE_NAME}" PRIVATE IOS UNIX HAVE_SDL HAVE_LIBPTHREAD CPU_AARCH64)
+  target_compile_definitions("${SM_EXE_NAME}" PRIVATE GL_SILENCE_DEPRECATION)
+  set(SM_IOS_BUNDLE_ID "org.stepmania.StepMania" CACHE STRING "iOS bundle identifier")
+  set_target_properties(
+    "${SM_EXE_NAME}"
+    PROPERTIES
+      MACOSX_BUNDLE_INFO_PLIST "${SM_ROOT_DIR}/Build/ios/Info.plist.in"
+      MACOSX_BUNDLE_GUI_IDENTIFIER "${SM_IOS_BUNDLE_ID}"
+      MACOSX_BUNDLE_BUNDLE_NAME "StepMania"
+      MACOSX_BUNDLE_BUNDLE_VERSION "${SM_VERSION_TRADITIONAL}"
+      MACOSX_BUNDLE_SHORT_VERSION_STRING "${SM_VERSION_TRADITIONAL}"
+      XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${SM_IOS_BUNDLE_ID}"
+      XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET "16.0"
+      XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
+      XCODE_ATTRIBUTE_CLANG_ENABLE_OBJC_ARC "YES"
+      XCODE_ATTRIBUTE_ENABLE_BITCODE "NO"
+      XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED "NO"
+      XCODE_ATTRIBUTE_LD_RUNPATH_SEARCH_PATHS "@executable_path/Frameworks"
+      XCODE_EMBED_FRAMEWORKS "${SM_SDL3_FRAMEWORK}"
+      XCODE_EMBED_FRAMEWORKS_CODE_SIGN_ON_COPY OFF
+      XCODE_EMBED_FRAMEWORKS_REMOVE_HEADERS_ON_COPY ON)
+
+  # Stock game data, copied into the app bundle.
+  set(IOS_BUNDLE_RESOURCES
+    "${SM_ROOT_DIR}/Announcers"
+    "${SM_ROOT_DIR}/BackgroundEffects"
+    "${SM_ROOT_DIR}/BackgroundTransitions"
+    "${SM_ROOT_DIR}/BGAnimations"
+    "${SM_ROOT_DIR}/Characters"
+    "${SM_ROOT_DIR}/Courses"
+    "${SM_ROOT_DIR}/Data"
+    "${SM_ROOT_DIR}/NoteSkins"
+    "${SM_ROOT_DIR}/Scripts"
+    "${SM_ROOT_DIR}/Songs"
+    "${SM_ROOT_DIR}/Themes"
+  )
+  file(GLOB IOS_ICONS "${SM_ROOT_DIR}/Build/ios/icons/*.png")
+  list(APPEND IOS_BUNDLE_RESOURCES ${IOS_ICONS})
+  target_sources("${SM_EXE_NAME}" PRIVATE ${IOS_BUNDLE_RESOURCES})
+  set_source_files_properties(${IOS_BUNDLE_RESOURCES} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
 elseif(APPLE)
   # TODO should we set CRASH_HANDLER and other things like LINUX does below? Why is that logic specfic to LINUX?
   target_compile_definitions("${SM_EXE_NAME}" PRIVATE BACKTRACE_METHOD_X86_DARWIN)
@@ -328,6 +369,14 @@ if(WITH_MINIMAID)
   include(../extern/CMakeProject-mmmagic.cmake)
 endif()
 
+if(WITH_FFMPEG)
+  target_compile_definitions("${SM_EXE_NAME}" PRIVATE HAVE_FFMPEG)
+endif()
+if(WITH_SDL AND NOT SM_IOS)
+  target_compile_definitions("${SM_EXE_NAME}" PRIVATE HAVE_SDL)
+  list(APPEND SMDATA_LINK_LIB SDL3::SDL3)
+endif()
+
 list(APPEND SMDATA_LINK_LIB "mad"
                             "pcre"
                             "glew"
@@ -373,6 +422,25 @@ if(WIN32)
   set_target_properties("${SM_EXE_NAME}"
                         PROPERTIES LINK_FLAGS_MINSIZEREL "/SUBSYSTEM:WINDOWS")
 
+elseif(SM_IOS)
+  # gl4es provides the desktop OpenGL entry points (via linker aliases);
+  # OpenGLES.framework itself is only used by SDL3.framework, and by gl4es
+  # through dlopen().
+  list(APPEND SMDATA_LINK_LIB
+              ${SM_IOS_FRAMEWORKS}
+              "${SM_SDL3_FRAMEWORK}"
+              "-Wl,-force_load,${SM_GL4ES_LIBRARY}"
+              "-Wl,-alias_list,${SM_GL4ES_ALIASES}"
+              "${ICONV_LIBRARIES}")
+  if(WITH_FFMPEG)
+    list(APPEND SMDATA_LINK_LIB
+                "${SM_FFMPEG_LIB}/libavformat.a"
+                "${SM_FFMPEG_LIB}/libavcodec.a"
+                "${SM_FFMPEG_LIB}/libswscale.a"
+                "${SM_FFMPEG_LIB}/libavutil.a")
+  endif()
+  target_compile_definitions("glew" PUBLIC GLEW_NO_GLU)
+  target_compile_definitions("glew" PRIVATE GLEW_CUSTOM_GETPROCADDRESS=gl4es_GetProcAddress)
 elseif(APPLE)
   list(INSERT SMDATA_LINK_LIB
               0
@@ -396,11 +464,13 @@ elseif(APPLE)
               "${MAC_FRAME_COREVIDEO}"
               "${MAC_FRAME_VIDEOTOOLBOX}")
 else() # Unix / Linux TODO: Remember to find and locate the zip archive files.
-  list(APPEND SMDATA_LINK_LIB
-              "${SM_FFMPEG_LIB}/libavformat.a"
-              "${SM_FFMPEG_LIB}/libavcodec.a"
-              "${SM_FFMPEG_LIB}/libswscale.a"
-              "${SM_FFMPEG_LIB}/libavutil.a")
+  if(WITH_FFMPEG)
+    list(APPEND SMDATA_LINK_LIB
+                "${SM_FFMPEG_LIB}/libavformat.a"
+                "${SM_FFMPEG_LIB}/libavcodec.a"
+                "${SM_FFMPEG_LIB}/libswscale.a"
+                "${SM_FFMPEG_LIB}/libavutil.a")
+  endif()
 
   list(REMOVE_ITEM SMDATA_LINK_LIB "zlib")
   list(APPEND SMDATA_LINK_LIB "zlib"
@@ -450,7 +520,14 @@ target_link_libraries("${SM_EXE_NAME}" ${SMDATA_LINK_LIB})
 list(APPEND SM_INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}
             "${SM_GENERATED_SRC_DIR}")
 
-if(APPLE)
+if(SM_IOS)
+  list(APPEND SM_INCLUDE_DIRS "archutils/Unix")
+  target_compile_options("${SM_EXE_NAME}" PRIVATE "-F${SM_SDL3_FRAMEWORK_DIR}")
+  if(WITH_FFMPEG)
+    add_dependencies("${SM_EXE_NAME}" "ffmpeg")
+    list(APPEND SM_INCLUDE_DIRS "${SM_FFMPEG_INCLUDE}")
+  endif()
+elseif(APPLE)
   list(APPEND SM_INCLUDE_DIRS "archutils/Unix")
 
   add_dependencies("${SM_EXE_NAME}" "ffmpeg")
@@ -459,8 +536,10 @@ else()
   if(MSVC)
     list(APPEND SM_INCLUDE_DIRS "${SM_EXTERN_DIR}/ffmpeg-w32/include")
   else()
-    add_dependencies("${SM_EXE_NAME}" "ffmpeg")
-    list(APPEND SM_INCLUDE_DIRS "${SM_FFMPEG_INCLUDE}")
+    if(WITH_FFMPEG)
+      add_dependencies("${SM_EXE_NAME}" "ffmpeg")
+      list(APPEND SM_INCLUDE_DIRS "${SM_FFMPEG_INCLUDE}")
+    endif()
 
     if(X11_FOUND)
       list(APPEND SM_INCLUDE_DIRS "${X11_INCLUDE_DIR}")

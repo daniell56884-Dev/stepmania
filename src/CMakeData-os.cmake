@@ -1,4 +1,17 @@
-if(APPLE)
+if(SM_IOS)
+  list(APPEND SMDATA_OS_SRC
+              "archutils/Unix/GetSysInfo.cpp"
+              "archutils/Unix/RunningUnderValgrind.cpp"
+              "archutils/Unix/SpecialDirs.cpp"
+              "archutils/Common/PthreadHelpers.cpp"
+              "archutils/SDL/SDLPlatform.cpp"
+              "archutils/iOS/TouchDeck_iOS.mm")
+  list(APPEND SMDATA_OS_HPP
+              "archutils/Unix/arch_setup.h"
+              "archutils/SDL/SDLPlatform.h"
+              "archutils/SDL/TouchDeck.h")
+  source_group("OS Specific\\\\iOS" FILES ${SMDATA_OS_SRC} ${SMDATA_OS_HPP})
+elseif(APPLE)
   list(APPEND SMDATA_OS_DARWIN_SRC
               "archutils/Darwin/Crash.mm"
               "archutils/Darwin/DarwinThreadHelpers.cpp"
@@ -112,11 +125,17 @@ else()
       list(APPEND SMDATA_OS_SRC "archutils/Common/PthreadHelpers.cpp")
       list(APPEND SMDATA_OS_HPP "archutils/Common/PthreadHelpers.h")
     endif()
+    if(WITH_SDL)
+      list(APPEND SMDATA_OS_SRC "archutils/SDL/SDLPlatform.cpp"
+                                "archutils/SDL/TouchDeck_Null.cpp")
+      list(APPEND SMDATA_OS_HPP "archutils/SDL/SDLPlatform.h"
+                                "archutils/SDL/TouchDeck.h")
+    endif()
   endif()
   source_group("OS Specific" FILES ${SMDATA_OS_SRC} ${SMDATA_OS_HPP})
 endif()
 
-if(APPLE OR LINUX)
+if((APPLE AND NOT SM_IOS) OR LINUX)
   if(WITH_CRASH_HANDLER)
     list(APPEND SMDATA_OS_UNIX_CRASH_SRC
                 "archutils/Unix/Backtrace.cpp"

@@ -691,8 +691,13 @@ void SetupExtensions()
 	const float fGLVersion = StringToFloat( (const char *) glGetString(GL_VERSION) );
 	g_glVersion = std::lrint( fGLVersion * 10 );
 
+#if defined(IOS)
+	// No GLU on iOS; mipmaps are generated with glGenerateMipmap.
+	g_gluVersion = 13;
+#else
 	const float fGLUVersion = StringToFloat( (const char *) gluGetString(GLU_VERSION) );
 	g_gluVersion = std::lrint( fGLUVersion * 10 );
+#endif
 
 #ifndef HAVE_X11 // LLW_X11 needs to init GLEW early for GLX exts
 	glewInit();
@@ -836,10 +841,10 @@ bool RageDisplay_Legacy::BeginFrame()
 {
 	/* We do this in here, rather than ResolutionChanged, or we won't update the
 	 * viewport for the concurrent rendering context. */
-	int fWidth = g_pWind->GetActualVideoModeParams().windowWidth;
-	int fHeight = g_pWind->GetActualVideoModeParams().windowHeight;
+	int iViewX, iViewY, iViewW, iViewH;
+	g_pWind->GetOutputViewport( iViewX, iViewY, iViewW, iViewH );
 
-	glViewport( 0, 0, fWidth, fHeight );
+	glViewport( iViewX, iViewY, iViewW, iViewH );
 
 	glClearColor( 0,0,0,0 );
 	SetZWrite( true );
@@ -917,7 +922,9 @@ RageSurface* RageDisplay_Legacy::CreateScreenshot()
 		glReadBuffer( GL_FRONT );
 		DebugAssertNoGLError();
 
-		glReadPixels( 0, 0, g_pWind->GetActualVideoModeParams().width, g_pWind->GetActualVideoModeParams().height, GL_RGBA,
+		int iViewX, iViewY, iViewW, iViewH;
+		g_pWind->GetOutputViewport( iViewX, iViewY, iViewW, iViewH );
+		glReadPixels( iViewX, iViewY, width, height, GL_RGBA,
 					  GL_UNSIGNED_BYTE, image->pixels );
 		DebugAssertNoGLError();
 
@@ -2620,9 +2627,9 @@ void RageDisplay_Legacy::SetRenderTarget( std::uintptr_t iTexture, bool bPreserv
 		DISPLAY->CameraPopMatrix();
 
 		/* Reset the viewport. */
-		int fWidth = g_pWind->GetActualVideoModeParams().windowWidth;
-		int fHeight = g_pWind->GetActualVideoModeParams().windowHeight;
-		glViewport( 0, 0, fWidth, fHeight );
+		int iViewX, iViewY, iViewW, iViewH;
+		g_pWind->GetOutputViewport( iViewX, iViewY, iViewW, iViewH );
+		glViewport( iViewX, iViewY, iViewW, iViewH );
 
 		if (g_pCurrentRenderTarget)
 			g_pCurrentRenderTarget->FinishRenderingTo();

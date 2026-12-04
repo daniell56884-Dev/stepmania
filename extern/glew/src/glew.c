@@ -158,7 +158,11 @@ void* NSGLGetProcAddress (const GLubyte *name)
 /*
  * Define glewGetProcAddress.
  */
-#if defined(GLEW_REGAL)
+#if defined(GLEW_CUSTOM_GETPROCADDRESS)
+/* e.g. gl4es on iOS: GL entry points come from a translation layer. */
+extern void* GLEW_CUSTOM_GETPROCADDRESS(const char *name);
+#  define glewGetProcAddress(name) GLEW_CUSTOM_GETPROCADDRESS((const char *)name)
+#elif defined(GLEW_REGAL)
 #  define glewGetProcAddress(name) regalGetProcAddress((const GLchar *)name)
 #elif defined(GLEW_OSMESA)
 #  define glewGetProcAddress(name) OSMesaGetProcAddress((const char *)name)

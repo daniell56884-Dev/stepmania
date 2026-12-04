@@ -66,3 +66,15 @@ endif()
 
 option(WITH_MINIMAID "Build with Minimaid support." ON)
 
+# Movie backgrounds. Off by default on iOS (FFmpeg has to be cross-built).
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+  option(WITH_FFMPEG "Build with FFmpeg (movie backgrounds)." OFF)
+  set(WITH_MINIMAID OFF CACHE BOOL "" FORCE)
+else()
+  option(WITH_FFMPEG "Build with FFmpeg (movie backgrounds)." ON)
+endif()
+
+# Use SDL3 for the window, input and loading window instead of X11. Always
+# used on iOS; on Linux it's a way to test the iOS code paths on a desktop.
+option(WITH_SDL "Use SDL3 for windowing and input (Linux)." OFF)
+

@@ -12,6 +12,15 @@
 #define DEFAULT_SOUND_DRIVER_LIST "WaveOut,DirectSound-sw,WDMKS,Null"
 
 
+#elif defined(IOS)
+#include "ArchHooks/ArchHooks_iOS.h"
+#include "LoadingWindow/LoadingWindow_SDL.h"
+#include "LowLevelWindow/LowLevelWindow_SDL.h"
+#define DEFAULT_INPUT_DRIVER_LIST "SDL"
+#define DEFAULT_MOVIE_DRIVER_LIST "FFMpeg,Null"
+#define DEFAULT_SOUND_DRIVER_LIST "iOS,Null"
+
+
 #elif defined(MACOSX)
 #include "ArchHooks/ArchHooks_MacOSX.h"
 #include "LoadingWindow/LoadingWindow_MacOSX.h"
@@ -24,7 +33,12 @@
 
 #elif defined(UNIX)
 #include "ArchHooks/ArchHooks_Unix.h"
+#if defined(HAVE_SDL)
+#include "LowLevelWindow/LowLevelWindow_SDL.h"
+#include "LoadingWindow/LoadingWindow_SDL.h"
+#else
 #include "LowLevelWindow/LowLevelWindow_X11.h"
+#endif
 
 #if defined(LINUX)
 #include "MemoryCard/MemoryCardDriverThreaded_Linux.h"
@@ -33,7 +47,9 @@
 #if defined(HAVE_GTK)
 #include "LoadingWindow/LoadingWindow_Gtk.h"
 #endif
-#if defined(LINUX)
+#if defined(HAVE_SDL)
+#define DEFAULT_INPUT_DRIVER_LIST "SDL"
+#elif defined(LINUX)
 #define DEFAULT_INPUT_DRIVER_LIST "X11,LinuxEvent,LinuxJoystick"
 #else
 #define DEFAULT_INPUT_DRIVER_LIST "X11"

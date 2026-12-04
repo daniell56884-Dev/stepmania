@@ -33,6 +33,12 @@ public:
 
 	virtual const ActualVideoModeParams GetActualVideoModeParams() const = 0;
 
+	/* The rectangle of the window's framebuffer that the game is drawn into,
+	 * in OpenGL window coordinates (origin bottom-left). Most platforms use the
+	 * whole window; touch platforms may reserve part of it for on-screen
+	 * controls. */
+	virtual void GetOutputViewport( int &x, int &y, int &w, int &h ) const;
+
 	virtual bool SupportsRenderToTexture() const { return false; }
 	virtual RenderTarget *CreateRenderTarget() { return nullptr; }
 

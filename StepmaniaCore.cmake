@@ -35,6 +35,13 @@ else()
   set(MACOSX FALSE)
 endif()
 
+# iOS / iPadOS (cmake -G Xcode -DCMAKE_SYSTEM_NAME=iOS ...). See Build/ios.
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+  set(SM_IOS TRUE)
+else()
+  set(SM_IOS FALSE)
+endif()
+
 if(CMAKE_SYSTEM_NAME MATCHES "BSD")
   set(BSD TRUE)
 else()
@@ -208,6 +215,30 @@ if(WIN32)
     file(REMOVE "${SM_PROGRAM_DIR}/${dll}")
     file(COPY "${SM_EXTERN_DIR}/ffmpeg-w32/${SM_WIN32_ARCH}/${dll}" DESTINATION "${SM_PROGRAM_DIR}/")
   endforeach()
+elseif(SM_IOS)
+  set(WITH_CRASH_HANDLER FALSE)
+  set(HAS_PTHREAD TRUE)
+
+  # SDL3, built as a framework (it must be a separate image so that its
+  # OpenGL ES calls don't get routed through gl4es).
+  if(NOT SM_SDL3_FRAMEWORK)
+    message(FATAL_ERROR "Set SM_SDL3_FRAMEWORK to the path of SDL3.framework (see Build/ios/build.sh).")
+  endif()
+  get_filename_component(SM_SDL3_FRAMEWORK_DIR "${SM_SDL3_FRAMEWORK}" DIRECTORY)
+
+  # gl4es static library + the list of gl* -> gl4es_gl* linker aliases.
+  if(NOT SM_GL4ES_LIBRARY OR NOT SM_GL4ES_ALIASES)
+    message(FATAL_ERROR "Set SM_GL4ES_LIBRARY and SM_GL4ES_ALIASES (see Build/ios/build.sh).")
+  endif()
+
+  foreach(fw UIKit Foundation AVFoundation AudioToolbox CoreAudio QuartzCore CoreGraphics)
+    find_library(IOS_FRAME_${fw} ${fw} REQUIRED)
+    list(APPEND SM_IOS_FRAMEWORKS "${IOS_FRAME_${fw}}")
+  endforeach()
+
+  if(WITH_FFMPEG)
+    include("${SM_CMAKE_DIR}/SetupFfmpeg.cmake")
+  endif()
 elseif(MACOSX)
   sm_normalize_osx_architectures()
   if(NOT CMAKE_OSX_ARCHITECTURES)
@@ -335,13 +366,19 @@ elseif(LINUX OR BSD)
       )
   endif()
 
-  if(NOT YASM_FOUND AND NOT NASM_FOUND)
-    message(FATAL_ERROR
-      "Neither NASM nor YASM were found. Please install at least one of them."
-    )
+  if(WITH_FFMPEG)
+    if(NOT YASM_FOUND AND NOT NASM_FOUND)
+      message(FATAL_ERROR
+        "Neither NASM nor YASM were found. Please install at least one of them."
+      )
+    endif()
+
+    include("${SM_CMAKE_DIR}/SetupFfmpeg.cmake")
   endif()
 
-  include("${SM_CMAKE_DIR}/SetupFfmpeg.cmake")
+  if(WITH_SDL)
+    find_package(SDL3 REQUIRED CONFIG)
+  endif()
 
   set(OpenGL_GL_PREFERENCE GLVND)
   find_package(OpenGL REQUIRED)

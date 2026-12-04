@@ -1,6 +1,11 @@
 #include "global.h"
 #include "StepMania.h"
 
+#if defined(IOS)
+/* SDL takes over main() to start UIKit, then calls ours on the main thread. */
+#include <SDL3/SDL_main.h>
+#endif
+
 int main(int argc, char* argv[]) {
 	return sm_main(argc, argv);
 }
