@@ -1,0 +1,36 @@
+diff --git a/src/gl/framebuffers.c b/src/gl/framebuffers.c
+index b0f0299..317f4f2 100644
+--- a/src/gl/framebuffers.c
++++ b/src/gl/framebuffers.c
+@@ -1814,3 +1814,19 @@ AliasExport(void,glClearNamedFramebufferiv,EXT,(GLuint framebuffer, GLenum buffe
+ AliasExport(void,glClearNamedFramebufferuiv,EXT,(GLuint framebuffer, GLenum buffer, GLint drawbuffer, const GLuint *value));
+ AliasExport(void,glClearNamedFramebufferfv,EXT,(GLuint framebuffer, GLenum buffer, GLint drawbuffer, const GLfloat *value));
+ AliasExport(void,glClearNamedFramebufferfi,EXT,(GLuint framebuffer, GLenum buffer, GLint drawbuffer, GLfloat depth, GLint stencil));
++
++// iOS (StepMania port): there is no default framebuffer 0 on iOS; the
++// window system (SDL) renders into an FBO it owns. Make gl4es treat that FBO
++// as framebuffer 0, so binding 0 draws to the screen.
++void gl4es_setMainFBO(GLuint fbo, int width, int height) {
++    if (!glstate) return;
++    glstate->fbo.mainfbo_fbo = fbo;
++    glstate->fbo.mainfbo_width = glstate->fbo.mainfbo_nwidth = width;
++    glstate->fbo.mainfbo_height = glstate->fbo.mainfbo_nheight = height;
++    glstate->fbowidth = width;
++    glstate->fboheight = height;
++    if (glstate->fbo.fbo_0) {
++        glstate->fbo.fbo_0->width = width;
++        glstate->fbo.fbo_0->height = height;
++    }
++}
+diff --git a/src/gl/framebuffers.h b/src/gl/framebuffers.h
+index a917658..f819ac9 100644
+--- a/src/gl/framebuffers.h
++++ b/src/gl/framebuffers.h
+@@ -45,6 +45,7 @@ void APIENTRY_GL4ES gl4es_glColorMaskIndexed(GLuint framebuffer, GLboolean red,
+ void createMainFBO(int width, int height);
+ void blitMainFBO(int x, int y, int width, int height);
+ void deleteMainFBO(void* state);
++void gl4es_setMainFBO(GLuint fbo, int width, int height);
+ void bindMainFBO();
+ void unbindMainFBO();
+ 
