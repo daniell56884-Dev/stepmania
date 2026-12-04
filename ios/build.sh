@@ -78,6 +78,7 @@ cmake -S "$ROOT" -B sm-build -G Xcode "${COMMON_IOS_ARGS[@]}" \
 	-DSM_GL4ES_LIBRARY="$GL4ES_LIB" \
 	-DSM_GL4ES_ALIASES="$WORK/gl4es-aliases.txt" \
 	-DSM_IOS_BUNDLE_ID="$BUNDLE_ID" \
+	-DSM_IOS_BUILD_NUMBER="${GITHUB_RUN_NUMBER:-0}" \
 	-DWITH_FFMPEG=OFF -DWITH_MINIMAID=OFF
 set +e
 cmake --build sm-build --config "$CONFIG" --target StepMania -- -sdk iphoneos -quiet \
@@ -109,4 +110,4 @@ mkdir Payload
 cp -R "$APP" Payload/
 ( cd "$WORK" && zip -qry StepMania.ipa Payload )
 rm -rf Payload
-echo "== Built $WORK/StepMania.ipa ($(du -h StepMania.ipa | cut -f1))"
+echo "== Built $WORK/StepMania.ipa ($(du -h StepMania.ipa | cut -f1)), version 5.1.${GITHUB_RUN_NUMBER:-0} (build ${GITHUB_RUN_NUMBER:-0})"
