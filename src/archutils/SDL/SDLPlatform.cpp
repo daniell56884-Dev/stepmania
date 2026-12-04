@@ -180,10 +180,19 @@ void SDLPlatform::RecomputeLayout()
 	SDL_GetWindowSafeArea( g_pWindow, &safe );
 	const float fW = float(wpt), fH = float(hpt);
 	const float s = l.fPixelsPerPoint;
-	/* Keep clear of side insets: on iPhone Duo's outer display (and inner
-	 * landscape) the status bar and camera sit in a vertical strip. */
-	float fSafeX = float(safe.x), fSafeW = float(safe.w);
-	if( fSafeW <= 0 || fSafeX < 0 || fSafeX + fSafeW > fW + 0.5f ) { fSafeX = 0; fSafeW = fW; }
+	/* Use the full width. On iPhone Duo the status bar and camera sit in a
+	 * vertical strip that the safe area excludes; leaving it out shows a black
+	 * bar, and the status bar is hidden anyway. */
+	const float fSafeX = 0, fSafeW = fW;
+	{
+		static int iLastW = -1, iLastH = -1;
+		if( (wpt != iLastW || hpt != iLastH) && LOG )
+		{
+			iLastW = wpt; iLastH = hpt;
+			LOG->Info( "SDLPlatform: window %dx%d pt, %dx%d px, safe area (%d,%d %dx%d)",
+				wpt, hpt, wpx, hpx, safe.x, safe.y, safe.w, safe.h );
+		}
+	}
 	l.bDeckVisible = g_bDeckEnabled && TouchDeck::IsAvailable();
 
 	/* Game rectangle in points (top-left origin). */
