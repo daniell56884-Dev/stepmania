@@ -40,7 +40,7 @@ jobs:
           xcodebuild -version
           SDKV=$(xcrun --sdk iphoneos --show-sdk-version)
           echo "iOS SDK $SDKV"
-          printf '%s\n27.1\n' "$SDKV" | sort -V -C || { echo "::error::iOS SDK $SDKV is older than 27.1; the app would be letterboxed on iPhone Duo"; exit 1; }
+          printf '27.1\n%s\n' "$SDKV" | sort -V -C || { echo "::error::iOS SDK $SDKV is older than 27.1; the app would be letterboxed on iPhone Duo"; exit 1; }
 
       - name: Build
         run: bash ios/build.sh
