@@ -120,7 +120,7 @@ ThreadImpl *MakeThread( int (*pFunc)(void *pData), void *pData, std::uint64_t *p
 	// Ensure there is always a terminating NUL character.
 	thread->name[maxNameLen - 1] = '\0';
 
-#ifndef MACOSX
+#if !defined(MACOSX) && !defined(IOS)
 	// macOS/BSD can only set the name of the calling thread
 	ret = pthread_setname_np(thread->thread, thread->name);
 	if (ret != 0 && LOG) {

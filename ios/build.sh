@@ -73,6 +73,7 @@ echo "== gl4es aliases: $(wc -l < gl4es-aliases.txt)"
 cmake -S "$ROOT" -B sm-build -G Xcode "${COMMON_IOS_ARGS[@]}" \
 	-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
 	-DHAVE__MKDIR= \
+	-DHAVE_ENDIAN_H= \
 	-DSM_SDL3_FRAMEWORK="$SDL_FRAMEWORK" \
 	-DSM_GL4ES_LIBRARY="$GL4ES_LIB" \
 	-DSM_GL4ES_ALIASES="$WORK/gl4es-aliases.txt" \
