@@ -105,6 +105,8 @@ target_compile_definitions("ixwebsocket" PRIVATE IXWEBSOCKET_USE_MBED_TLS)
 target_compile_definitions("ixwebsocket" PRIVATE IXWEBSOCKET_USE_MBED_TLS_MIN_VERSION_3)
 set(ENABLE_TESTING OFF CACHE INTERNAL "Don't build tests")
 set(GEN_FILES OFF CACHE INTERNAL "Don't generate files (requires perl and python)")
+# Third-party code: newer compilers (e.g. the iOS SDK) add warnings it trips.
+set(MBEDTLS_FATAL_WARNINGS OFF CACHE BOOL "Do not treat mbedtls warnings as errors" FORCE)
 add_subdirectory("mbedtls" EXCLUDE_FROM_ALL)
 set_property(TARGET "mbedtls" PROPERTY FOLDER "External Libraries")
 set_property(TARGET "mbedcrypto" PROPERTY FOLDER "External Libraries")

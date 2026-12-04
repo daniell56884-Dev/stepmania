@@ -431,7 +431,7 @@ elseif(SM_IOS)
               "${SM_SDL3_FRAMEWORK}"
               "-Wl,-force_load,${SM_GL4ES_LIBRARY}"
               "-Wl,-alias_list,${SM_GL4ES_ALIASES}"
-              "${ICONV_LIBRARIES}")
+              "iconv")
   if(WITH_FFMPEG)
     list(APPEND SMDATA_LINK_LIB
                 "${SM_FFMPEG_LIB}/libavformat.a"
