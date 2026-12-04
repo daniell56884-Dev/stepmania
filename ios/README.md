@@ -21,14 +21,17 @@ working on any recent iPhone or iPad.
   menu deck opens it. Accented and non-Latin characters work.
 * **Gestures in menus:** swipe on the game area to move ◀ ▲ ▼ ▶, and
   tap with two fingers to go back.
-* **Folding and unfolding (iPhone Duo).** The app notices when you switch
-  between the small outer screen and the large inner one, or rotate the
-  phone. The control deck is resized right away: about a third of a small
-  screen, and roughly a quarter of the large one. The game picture is scaled
-  to fit the new space. The theme itself is re-laid out for the new shape
-  once nothing would be lost by doing so: on the title/attract screens, or
-  whenever nobody has joined. It never happens in the middle of a song or
-  while you're picking one.
+* **Uses the whole screen without cutting anything off.** StepMania themes
+  are laid out for shapes between 4:3 and 16:9. The game is drawn across the
+  full width at the largest shape that fits, and the controls fill the rest:
+  * **Portrait:** a 4:3 picture (like an arcade screen) with large pads below.
+  * **Landscape:** a 16:9 picture over a slimmer row of pads.
+* **Folding and unfolding (iPhone Duo).** The layout is recomputed when you
+  switch between the 5.4" outer screen (1398×2034) and the 7.6" inner screen
+  (1878×2670), or rotate the phone. The theme re-lays itself out at the next
+  safe moment: on the title/attract screens, or whenever nobody has joined. It
+  never happens in the middle of a song or while you're picking one. Until
+  then the picture is scaled to fit.
 * **Low-latency audio** through RemoteIO, with a 5 ms buffer.
 * **Songs from iCloud Drive.** Tap **Folders** on the menu controls, then
   **Link a folder…**, and pick any folder in iCloud Drive (or anywhere in

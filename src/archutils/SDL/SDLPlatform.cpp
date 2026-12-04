@@ -25,12 +25,14 @@ namespace
 	 * iPhone Duo's inner display and iPads are well above this). */
 	const float UNFOLDED_MIN_SIDE_PT = 500.0f;
 
-	float DeckFraction( bool bUnfolded, bool bPortrait )
-	{
-		if( bPortrait )
-			return bUnfolded ? 0.26f : 0.34f;
-		return bUnfolded ? 0.30f : 0.40f;
-	}
+	/* StepMania themes are laid out for aspect ratios between 4:3 and 16:9.
+	 * Narrower than 4:3 and they get cut off at the sides (wider is fine: the
+	 * theme just gets extra room at the edges). */
+	const float MIN_GAME_ASPECT = 4.0f / 3.0f;
+	const float MAX_GAME_ASPECT = 16.0f / 9.0f;
+	// Smallest touch deck, in points / as a share of the screen height.
+	const float MIN_DECK_PT = 120.0f;
+	const float MIN_DECK_LANDSCAPE_SHARE = 0.28f;
 }
 
 bool SDLPlatform::Layout::operator==( const Layout &o ) const
@@ -173,40 +175,62 @@ void SDLPlatform::RecomputeLayout()
 
 	SDL_Rect safe = { 0, 0, wpt, hpt };
 	SDL_GetWindowSafeArea( g_pWindow, &safe );
-	const float fSafeTop = float(safe.y);
-	const float fSafeLeft = float(safe.x);
-	const float fSafeRight = float(wpt - (safe.x + safe.w));
-
+	const float fW = float(wpt), fH = float(hpt);
+	const float s = l.fPixelsPerPoint;
 	l.bDeckVisible = g_bDeckEnabled && TouchDeck::IsAvailable();
-	float fDeckH = 0;
+
+	/* Game rectangle in points (top-left origin). */
+	float gx = 0, gy = 0, gw = fW, gh = fH;
 	if( l.bDeckVisible )
 	{
-		fDeckH = std::round( float(hpt) * DeckFraction(l.bUnfolded, l.bPortrait) );
-		fDeckH = std::max( fDeckH, 120.0f );
+		/* The game spans the full width under the notch/island, sized to a
+		 * shape the themes support; the deck takes everything below it. In
+		 * portrait that means a 4:3 picture with big pads underneath; in
+		 * landscape a 16:9-or-wider picture over a slimmer deck. */
+		const float fTop = float(safe.y);
+		const float fAvailH = fH - fTop;
+		const float fMinDeck = std::max( MIN_DECK_PT, l.bPortrait ? 0.f : fH * MIN_DECK_LANDSCAPE_SHARE );
+		gw = fW;
+		gh = std::min( gw / MIN_GAME_ASPECT, fAvailH - fMinDeck );
+		gh = std::max( gh, 1.0f );
+		if( gw / gh > MAX_GAME_ASPECT * 1.25f )
+		{
+			// Very wide: keep the picture a sane shape, centred.
+			gw = gh * MAX_GAME_ASPECT * 1.25f;
+		}
+		gx = (fW - gw) / 2;
+		gy = fTop;
+		l.fDeckX = 0;
+		l.fDeckY = std::round( gy + gh );
+		l.fDeckWidth = fW;
+		l.fDeckHeight = fH - l.fDeckY;
 	}
-	l.fDeckX = 0;
-	l.fDeckWidth = float(wpt);
-	l.fDeckHeight = fDeckH;
-	l.fDeckY = float(hpt) - fDeckH;
+	else
+	{
+		// No deck: use the whole screen, within the supported shapes.
+		const float fAspect = fW / fH;
+		if( fAspect < MIN_GAME_ASPECT )
+			gh = fW / MIN_GAME_ASPECT;
+		else if( fAspect > MAX_GAME_ASPECT * 1.25f )
+			gw = fH * MAX_GAME_ASPECT * 1.25f;
+		gx = (fW - gw) / 2;
+		gy = (fH - gh) / 2;
+		l.fDeckX = l.fDeckY = l.fDeckWidth = l.fDeckHeight = 0;
+	}
 
-	// The game gets everything above the deck, minus the notch/island and the
-	// rounded corners at the sides when in landscape.
-	const float fGameLeftPt = l.bDeckVisible ? fSafeLeft : 0.f;
-	const float fGameRightPt = l.bDeckVisible ? float(wpt) - fSafeRight : float(wpt);
-	const float fGameTopPt = l.bDeckVisible ? fSafeTop : 0.f;
-	const float fGameBottomPt = float(hpt) - fDeckH;
-	const float s = l.fPixelsPerPoint;
-	l.iGameX = int( std::lround(fGameLeftPt * s) );
-	l.iGameWidth = int( std::lround((fGameRightPt - fGameLeftPt) * s) );
-	l.iGameY = int( std::lround(fDeckH * s) ); // GL origin is bottom-left
-	l.iGameHeight = int( std::lround((fGameBottomPt - fGameTopPt) * s) );
+	// To pixels, OpenGL convention (origin bottom-left).
+	l.iGameWidth = int( std::lround(gw * s) );
+	l.iGameHeight = int( std::lround(gh * s) );
 	l.iGameWidth -= l.iGameWidth % 2;
 	l.iGameHeight -= l.iGameHeight % 2;
+	l.iGameX = int( std::lround(gx * s) );
+	l.iGameY = hpx - int( std::lround(gy * s) ) - l.iGameHeight;
 	if( l.iGameWidth <= 0 || l.iGameHeight <= 0 )
 	{
 		l.iGameX = 0; l.iGameY = 0;
 		l.iGameWidth = wpx; l.iGameHeight = hpx;
 	}
+	const float fDeckH = l.fDeckHeight;
 
 	if( l != g_Layout )
 	{
