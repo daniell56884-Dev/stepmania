@@ -78,7 +78,17 @@ cmake -S "$ROOT" -B sm-build -G Xcode "${COMMON_IOS_ARGS[@]}" \
 	-DSM_GL4ES_ALIASES="$WORK/gl4es-aliases.txt" \
 	-DSM_IOS_BUNDLE_ID="$BUNDLE_ID" \
 	-DWITH_FFMPEG=OFF -DWITH_MINIMAID=OFF
-cmake --build sm-build --config "$CONFIG" --target StepMania -- -sdk iphoneos -quiet
+set +e
+cmake --build sm-build --config "$CONFIG" --target StepMania -- -sdk iphoneos -quiet \
+	-IDEBuildingContinueBuildingAfterErrors=YES > "$WORK/xcodebuild.log" 2>&1
+BUILD_STATUS=$?
+set -e
+grep -v -E "warning:|^\s*$" "$WORK/xcodebuild.log" | tail -40
+if [ "$BUILD_STATUS" != 0 ]; then
+	echo "== Errors:"
+	grep -E " error: |^ld: |Undefined symbol|referenced from" "$WORK/xcodebuild.log" | sort -u | head -200
+	exit 1
+fi
 
 APP="$(find "$WORK/sm-build" -name 'StepMania.app' -type d -path "*$CONFIG-iphoneos*" | head -1)"
 [ -n "$APP" ] || APP="$(find "$WORK/sm-build" "$ROOT" -maxdepth 4 -name 'StepMania.app' -type d | head -1)"
