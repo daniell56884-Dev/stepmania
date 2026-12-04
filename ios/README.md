@@ -96,7 +96,7 @@ works the same way.
   doesn't export the standard `gl*` names, so `ios/gl4es-aliases.txt`
   maps them at link time (`ld -alias_list`). **SDL3** is a separate
   framework, so its own OpenGL ES calls bypass gl4es.
-* iOS has no default framebuffer, so `patches/gl4es-ios-main-fbo.patch` lets
+* iOS has no default framebuffer, so `patches/gl4es-ios-main-fbo.diff` lets
   gl4es treat SDL's framebuffer as framebuffer 0.
 * The engine draws into the "game area" above the deck through
   `LowLevelWindow::GetOutputViewport()`, a small hook added to the OpenGL

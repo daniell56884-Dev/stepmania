@@ -52,7 +52,7 @@ echo "== SDL3: $SDL_FRAMEWORK"
 if [ ! -d gl4es ]; then
 	git clone https://github.com/ptitSeb/gl4es.git gl4es
 	git -C gl4es checkout -q "$GL4ES_COMMIT"
-	git -C gl4es apply "$ROOT/ios/patches/gl4es-ios-main-fbo.patch"
+	git -C gl4es apply "$ROOT/ios/patches/gl4es-ios-main-fbo.diff"
 fi
 if [ ! -d gl4es-build ]; then
 	cmake -S gl4es -B gl4es-build -G Ninja "${COMMON_IOS_ARGS[@]}" \

@@ -28,7 +28,7 @@ extern "C"
 	void set_getmainfbsize( void (*new_getMainFBSize)(int *width, int *height) );
 	void initialize_gl4es( void );
 	void *gl4es_GetProcAddress( const char *name );
-	// Added by ios/patches/gl4es-ios-main-fbo.patch
+	// Added by ios/patches/gl4es-ios-main-fbo.diff
 	void gl4es_setMainFBO( unsigned int fbo, int width, int height );
 }
 
