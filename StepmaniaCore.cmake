@@ -35,7 +35,7 @@ else()
   set(MACOSX FALSE)
 endif()
 
-# iOS / iPadOS (cmake -G Xcode -DCMAKE_SYSTEM_NAME=iOS ...). See Build/ios.
+# iOS / iPadOS (cmake -G Xcode -DCMAKE_SYSTEM_NAME=iOS ...). See ios.
 if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
   set(SM_IOS TRUE)
 else()
@@ -222,13 +222,13 @@ elseif(SM_IOS)
   # SDL3, built as a framework (it must be a separate image so that its
   # OpenGL ES calls don't get routed through gl4es).
   if(NOT SM_SDL3_FRAMEWORK)
-    message(FATAL_ERROR "Set SM_SDL3_FRAMEWORK to the path of SDL3.framework (see Build/ios/build.sh).")
+    message(FATAL_ERROR "Set SM_SDL3_FRAMEWORK to the path of SDL3.framework (see ios/build.sh).")
   endif()
   get_filename_component(SM_SDL3_FRAMEWORK_DIR "${SM_SDL3_FRAMEWORK}" DIRECTORY)
 
   # gl4es static library + the list of gl* -> gl4es_gl* linker aliases.
   if(NOT SM_GL4ES_LIBRARY OR NOT SM_GL4ES_ALIASES)
-    message(FATAL_ERROR "Set SM_GL4ES_LIBRARY and SM_GL4ES_ALIASES (see Build/ios/build.sh).")
+    message(FATAL_ERROR "Set SM_GL4ES_LIBRARY and SM_GL4ES_ALIASES (see ios/build.sh).")
   endif()
 
   foreach(fw UIKit Foundation AVFoundation AudioToolbox CoreAudio QuartzCore CoreGraphics)

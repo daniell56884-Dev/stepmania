@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Builds an unsigned StepMania .ipa for iPhone/iPad (arm64).
+#
+# Needs macOS with Xcode, CMake and Ninja (brew install cmake ninja).
+# GitHub Actions runs this from .github/workflows/ios-ipa.yml.
+#
+#   ios/build.sh            -> build-ios/StepMania.ipa
+#
+# The .ipa is unsigned; Sideloadly / AltStore / your own certificate sign it
+# when installing (see ios/README.md).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+WORK="${WORK:-$ROOT/build-ios}"
+CONFIG="${CONFIG:-Release}"
+DEPLOYMENT_TARGET="${DEPLOYMENT_TARGET:-16.0}"
+BUNDLE_ID="${BUNDLE_ID:-org.stepmania.StepMania}"
+
+SDL_TAG="release-3.4.22"                                 # has UIScene support (needed for the iOS 27 SDK)
+GL4ES_COMMIT="8b1a3da5d2331d0f88b70be25963182d46eed857"
+
+mkdir -p "$WORK"
+cd "$WORK"
+echo "== Xcode: $(xcodebuild -version | head -1), SDK $(xcrun --sdk iphoneos --show-sdk-version)"
+
+COMMON_IOS_ARGS=(
+	-DCMAKE_SYSTEM_NAME=iOS
+	-DCMAKE_OSX_SYSROOT=iphoneos
+	-DCMAKE_OSX_ARCHITECTURES=arm64
+	-DCMAKE_OSX_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET"
+	-DCMAKE_BUILD_TYPE="$CONFIG"
+	-DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO
+	-DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_REQUIRED=NO
+	-DCMAKE_XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY=
+)
+
+# --- 1. SDL3, as a framework ------------------------------------------------
+if [ ! -d SDL3 ]; then
+	git clone --depth 1 -b "$SDL_TAG" https://github.com/libsdl-org/SDL.git SDL3
+fi
+if [ ! -d sdl-build ]; then
+	cmake -S SDL3 -B sdl-build -G Ninja "${COMMON_IOS_ARGS[@]}" \
+		-DSDL_FRAMEWORK=ON -DSDL_SHARED=ON -DSDL_STATIC=OFF \
+		-DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_TEST_LIBRARY=OFF
+fi
+cmake --build sdl-build
+SDL_FRAMEWORK="$(find "$WORK/sdl-build" -maxdepth 3 -name SDL3.framework -type d | head -1)"
+[ -n "$SDL_FRAMEWORK" ] || { echo "SDL3.framework not found"; exit 1; }
+echo "== SDL3: $SDL_FRAMEWORK"
+
+# --- 2. gl4es (desktop OpenGL -> OpenGL ES 2) ------------------------------
+if [ ! -d gl4es ]; then
+	git clone https://github.com/ptitSeb/gl4es.git gl4es
+	git -C gl4es checkout -q "$GL4ES_COMMIT"
+	git -C gl4es apply "$ROOT/ios/patches/gl4es-ios-main-fbo.patch"
+fi
+if [ ! -d gl4es-build ]; then
+	cmake -S gl4es -B gl4es-build -G Ninja "${COMMON_IOS_ARGS[@]}" \
+		-DNOX11=ON -DNOEGL=ON -DSTATICLIB=ON
+fi
+cmake --build gl4es-build
+GL4ES_LIB="$(find "$WORK/gl4es" "$WORK/gl4es-build" -name 'libGL.a' | head -1)"
+[ -n "$GL4ES_LIB" ] || { echo "libGL.a (gl4es) not found"; exit 1; }
+echo "== gl4es: $GL4ES_LIB"
+
+# Keep only aliases whose gl4es implementation exists in this build.
+nm -gU "$GL4ES_LIB" 2>/dev/null | awk 'NF>=3 {print $3}' | sort -u > gl4es-symbols.txt
+grep -v '^#' "$ROOT/ios/gl4es-aliases.txt" | \
+	awk 'NR==FNR {have[$1]=1; next} ($1 in have)' gl4es-symbols.txt - > gl4es-aliases.txt
+echo "== gl4es aliases: $(wc -l < gl4es-aliases.txt)"
+
+# --- 3. StepMania -------------------------------------------------------------
+cmake -S "$ROOT" -B sm-build -G Xcode "${COMMON_IOS_ARGS[@]}" \
+	-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
+	-DHAVE__MKDIR= \
+	-DSM_SDL3_FRAMEWORK="$SDL_FRAMEWORK" \
+	-DSM_GL4ES_LIBRARY="$GL4ES_LIB" \
+	-DSM_GL4ES_ALIASES="$WORK/gl4es-aliases.txt" \
+	-DSM_IOS_BUNDLE_ID="$BUNDLE_ID" \
+	-DWITH_FFMPEG=OFF -DWITH_MINIMAID=OFF
+cmake --build sm-build --config "$CONFIG" --target StepMania -- -sdk iphoneos -quiet
+
+APP="$(find "$WORK/sm-build" -name 'StepMania.app' -type d -path "*$CONFIG-iphoneos*" | head -1)"
+[ -n "$APP" ] || APP="$(find "$WORK/sm-build" "$ROOT" -maxdepth 4 -name 'StepMania.app' -type d | head -1)"
+[ -n "$APP" ] || { echo "StepMania.app not found"; exit 1; }
+echo "== App: $APP"
+
+# Sanity checks that catch the usual packaging mistakes.
+[ -f "$APP/Frameworks/SDL3.framework/SDL3" ] || { echo "SDL3.framework was not embedded"; exit 1; }
+for d in Themes NoteSkins Data; do
+	[ -d "$APP/$d" ] || [ -d "$APP/Resources/$d" ] || { echo "Missing $d in the app bundle"; exit 1; }
+done
+otool -L "$APP/StepMania" | grep -q OpenGLES && echo "warning: StepMania links OpenGLES directly (gl4es aliases may be bypassed)"
+
+# --- 4. Package ----------------------------------------------------------------
+rm -rf Payload StepMania.ipa
+mkdir Payload
+cp -R "$APP" Payload/
+( cd "$WORK" && zip -qry StepMania.ipa Payload )
+rm -rf Payload
+echo "== Built $WORK/StepMania.ipa ($(du -h StepMania.ipa | cut -f1))"

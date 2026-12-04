@@ -196,7 +196,7 @@ elseif(SM_IOS)
   set_target_properties(
     "${SM_EXE_NAME}"
     PROPERTIES
-      MACOSX_BUNDLE_INFO_PLIST "${SM_ROOT_DIR}/Build/ios/Info.plist.in"
+      MACOSX_BUNDLE_INFO_PLIST "${SM_ROOT_DIR}/ios/Info.plist.in"
       MACOSX_BUNDLE_GUI_IDENTIFIER "${SM_IOS_BUNDLE_ID}"
       MACOSX_BUNDLE_BUNDLE_NAME "StepMania"
       MACOSX_BUNDLE_BUNDLE_VERSION "${SM_VERSION_TRADITIONAL}"
@@ -226,7 +226,7 @@ elseif(SM_IOS)
     "${SM_ROOT_DIR}/Songs"
     "${SM_ROOT_DIR}/Themes"
   )
-  file(GLOB IOS_ICONS "${SM_ROOT_DIR}/Build/ios/icons/*.png")
+  file(GLOB IOS_ICONS "${SM_ROOT_DIR}/ios/icons/*.png")
   list(APPEND IOS_BUNDLE_RESOURCES ${IOS_ICONS})
   target_sources("${SM_EXE_NAME}" PRIVATE ${IOS_BUNDLE_RESOURCES})
   set_source_files_properties(${IOS_BUNDLE_RESOURCES} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)

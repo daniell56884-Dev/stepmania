@@ -18,7 +18,7 @@
 #if defined(IOS)
 #include <dlfcn.h>
 
-/* gl4es (static library, see Build/ios/README.md). Its GL entry points are
+/* gl4es (static library, see ios/README.md). Its GL entry points are
  * linked into this binary under the standard gl* names via a linker alias
  * list, so the renderer's GL calls go through the translation layer, while
  * SDL (a separate framework) keeps talking to the real OpenGL ES. */
@@ -28,7 +28,7 @@ extern "C"
 	void set_getmainfbsize( void (*new_getMainFBSize)(int *width, int *height) );
 	void initialize_gl4es( void );
 	void *gl4es_GetProcAddress( const char *name );
-	// Added by Build/ios/patches/gl4es-ios-main-fbo.patch
+	// Added by ios/patches/gl4es-ios-main-fbo.patch
 	void gl4es_setMainFBO( unsigned int fbo, int width, int height );
 }
 
