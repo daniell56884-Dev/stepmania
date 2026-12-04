@@ -1,0 +1,45 @@
+name: Publish iOS IPA
+
+# Copies the StepMania.ipa built by an "iOS IPA" run to the "ios-latest"
+# release, so it can be downloaded with a plain link:
+#   https://github.com/<owner>/stepmania/releases/download/ios-latest/StepMania.ipa
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "ID of the iOS IPA run to publish"
+        required: true
+  workflow_run:
+    workflows: [ "iOS IPA" ]
+    types: [ completed ]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the IPA
+        uses: actions/download-artifact@v4
+        with:
+          name: StepMania-iOS
+          run-id: ${{ github.event.inputs.run_id || github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish to the ios-latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          ls -la StepMania.ipa
+          if ! gh release view ios-latest > /dev/null 2>&1; then
+            gh release create ios-latest --prerelease --target "$SHA" \
+              --title "StepMania for iPhone (latest build)" \
+              --notes "Unsigned IPA. Install with Sideloadly or AltStore. See ios/README.md."
+          fi
+          gh release upload ios-latest StepMania.ipa --clobber
