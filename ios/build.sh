@@ -97,6 +97,10 @@ APP="$(find "$WORK/sm-build" -name 'StepMania.app' -type d -path "*$CONFIG-iphon
 [ -n "$APP" ] || { echo "StepMania.app not found"; exit 1; }
 echo "== App: $APP"
 
+echo "== Info.plist as built:"
+plutil -p "$APP/Info.plist" | grep -E "UIDeviceFamily|UIApplicationSceneManifest|UISceneDelegateClassName|UIRequiresFullScreen|CFBundleShortVersionString|CFBundleVersion|CFBundleIcon|DTSDKName|MinimumOSVersion|UILaunchScreen" -A3 | head -60
+ls "$APP" | grep -i -E "Assets.car|AppIcon" || echo "warning: no compiled icon"
+
 # Sanity checks that catch the usual packaging mistakes.
 [ -f "$APP/Frameworks/SDL3.framework/SDL3" ] || { echo "SDL3.framework was not embedded"; exit 1; }
 for d in Themes NoteSkins Data; do

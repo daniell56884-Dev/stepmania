@@ -207,6 +207,7 @@ elseif(SM_IOS)
       XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${SM_IOS_BUNDLE_ID}"
       XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET "16.0"
       XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
+      XCODE_ATTRIBUTE_ASSETCATALOG_COMPILER_APPICON_NAME "AppIcon"
       XCODE_ATTRIBUTE_CLANG_ENABLE_OBJC_ARC "YES"
       XCODE_ATTRIBUTE_ENABLE_BITCODE "NO"
       XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED "NO"
@@ -229,10 +230,12 @@ elseif(SM_IOS)
     "${SM_ROOT_DIR}/Songs"
     "${SM_ROOT_DIR}/Themes"
   )
-  file(GLOB IOS_ICONS "${SM_ROOT_DIR}/ios/icons/*.png")
-  list(APPEND IOS_BUNDLE_RESOURCES ${IOS_ICONS})
   target_sources("${SM_EXE_NAME}" PRIVATE ${IOS_BUNDLE_RESOURCES})
   set_source_files_properties(${IOS_BUNDLE_RESOURCES} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+  # App icon: an asset catalog, compiled by Xcode (actool), which also adds
+  # the icon entries to Info.plist.
+  target_sources("${SM_EXE_NAME}" PRIVATE "${SM_ROOT_DIR}/ios/Assets.xcassets")
+  set_source_files_properties("${SM_ROOT_DIR}/ios/Assets.xcassets" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
 elseif(APPLE)
   # TODO should we set CRASH_HANDLER and other things like LINUX does below? Why is that logic specfic to LINUX?
   target_compile_definitions("${SM_EXE_NAME}" PRIVATE BACKTRACE_METHOD_X86_DARWIN)
