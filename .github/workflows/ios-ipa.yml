@@ -11,30 +11,36 @@ on:
 
 jobs:
   ipa:
-    runs-on: macos-15-intel
+    # Xcode 27.1+ (iOS 27.1 SDK) is what makes iOS run the app full-screen on
+    # iPhone Duo; anything built with the iOS 26 SDK gets letterboxed.
+    runs-on: xcode-27
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: false
 
-      - name: Fetch submodules (FFmpeg is not needed on iOS)
+      - name: Fetch submodules
         run: |
           for m in extern/IXWebSocket extern/ogg extern/libtomcrypt extern/vorbis \
-                   extern/zlib extern/libtommath extern/libpng extern/mbedtls; do
+                   extern/zlib extern/libtommath extern/libpng extern/mbedtls extern/ffmpeg; do
             git submodule update --init --depth 1 "$m"
           done
 
       - name: Install tools
         run: brew install ninja || true
 
-      - name: Use the newest Xcode on the runner
+      - name: Use Xcode 27.1 or newer (needed for full-screen on iPhone Duo)
         run: |
-          XC=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          ls -d /Applications/Xcode*.app
+          # Newest released Xcode 27 (some names are symlinks to betas).
+          XC=$(for a in /Applications/Xcode_27*.app; do r=$(realpath "$a"); echo "$r"; done | grep -v -i -E 'beta|_rc' | sort -u -V | tail -1)
           echo "Selecting $XC"
           sudo xcode-select -s "$XC/Contents/Developer"
           xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-version
+          SDKV=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS SDK $SDKV"
+          printf '%s\n27.1\n' "$SDKV" | sort -V -C || { echo "::error::iOS SDK $SDKV is older than 27.1; the app would be letterboxed on iPhone Duo"; exit 1; }
 
       - name: Build
         run: bash ios/build.sh

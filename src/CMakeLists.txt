@@ -443,7 +443,8 @@ elseif(SM_IOS)
                 "${SM_FFMPEG_LIB}/libavformat.a"
                 "${SM_FFMPEG_LIB}/libavcodec.a"
                 "${SM_FFMPEG_LIB}/libswscale.a"
-                "${SM_FFMPEG_LIB}/libavutil.a")
+                "${SM_FFMPEG_LIB}/libavutil.a"
+                "z")
   endif()
   target_compile_definitions("glew" PUBLIC GLEW_NO_GLU)
   target_compile_definitions("glew" PRIVATE GLEW_CUSTOM_GETPROCADDRESS=gl4es_GetProcAddress)
@@ -530,7 +531,9 @@ if(SM_IOS)
   list(APPEND SM_INCLUDE_DIRS "archutils/Unix")
   target_compile_options("${SM_EXE_NAME}" PRIVATE "-F${SM_SDL3_FRAMEWORK_DIR}")
   if(WITH_FFMPEG)
-    add_dependencies("${SM_EXE_NAME}" "ffmpeg")
+    if(TARGET ffmpeg)
+      add_dependencies("${SM_EXE_NAME}" "ffmpeg")
+    endif()
     list(APPEND SM_INCLUDE_DIRS "${SM_FFMPEG_INCLUDE}")
   endif()
 elseif(APPLE)

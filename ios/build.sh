@@ -69,6 +69,40 @@ grep -v '^#' "$ROOT/ios/gl4es-aliases.txt" | \
 	awk 'NR==FNR {have[$1]=1; next} ($1 in have)' gl4es-symbols.txt - > gl4es-aliases.txt
 echo "== gl4es aliases: $(wc -l < gl4es-aliases.txt)"
 
+# --- 2b. FFmpeg (movie backgrounds), static, for iphoneos arm64 -------------
+FF_SRC="$ROOT/extern/ffmpeg"
+FF_PREFIX="$WORK/ffmpeg-install"
+WITH_FFMPEG=OFF
+if [ -x "$FF_SRC/configure" ]; then
+	if [ ! -f "$FF_PREFIX/lib/libavcodec.a" ]; then
+		SDK_PATH="$(xcrun --sdk iphoneos --show-sdk-path)"
+		IOS_CC="$(xcrun --sdk iphoneos -f clang)"
+		FF_FLAGS="-arch arm64 -isysroot $SDK_PATH -miphoneos-version-min=$DEPLOYMENT_TARGET"
+		rm -rf ffmpeg-build && mkdir ffmpeg-build
+		( cd ffmpeg-build && "$FF_SRC/configure" \
+			--prefix="$FF_PREFIX" \
+			--enable-cross-compile --target-os=darwin --arch=aarch64 \
+			--cc="$IOS_CC" --as="$IOS_CC" --sysroot="$SDK_PATH" \
+			--extra-cflags="$FF_FLAGS -w" --extra-ldflags="$FF_FLAGS" \
+			--disable-autodetect --disable-programs --disable-doc \
+			--disable-avdevice --disable-avfilter --disable-devices --disable-filters \
+			--disable-network --disable-postproc --disable-swresample \
+			--disable-lzma --disable-bzlib --disable-iconv \
+			--enable-zlib \
+			--enable-pthreads --enable-static --disable-shared --enable-pic \
+			> "$WORK/ffmpeg-configure.log" 2>&1 ) || {
+				echo "FFmpeg configure failed:"; tail -60 "$WORK/ffmpeg-configure.log"
+				tail -80 ffmpeg-build/ffbuild/config.log 2>/dev/null; exit 1; }
+		make -C ffmpeg-build -j"$(sysctl -n hw.ncpu)" > "$WORK/ffmpeg-make.log" 2>&1 || {
+			echo "FFmpeg build failed:"; grep -E "error" "$WORK/ffmpeg-make.log" | head -40; tail -40 "$WORK/ffmpeg-make.log"; exit 1; }
+		make -C ffmpeg-build install > /dev/null
+	fi
+	WITH_FFMPEG=ON
+	echo "== FFmpeg: $(ls "$FF_PREFIX/lib")"
+else
+	echo "== FFmpeg source not checked out; building without movie backgrounds"
+fi
+
 # --- 3. StepMania -------------------------------------------------------------
 cmake -S "$ROOT" -B sm-build -G Xcode "${COMMON_IOS_ARGS[@]}" \
 	-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
@@ -79,7 +113,7 @@ cmake -S "$ROOT" -B sm-build -G Xcode "${COMMON_IOS_ARGS[@]}" \
 	-DSM_GL4ES_ALIASES="$WORK/gl4es-aliases.txt" \
 	-DSM_IOS_BUNDLE_ID="$BUNDLE_ID" \
 	-DSM_IOS_BUILD_NUMBER="${GITHUB_RUN_NUMBER:-0}" \
-	-DWITH_FFMPEG=OFF -DWITH_MINIMAID=OFF
+	-DWITH_FFMPEG="$WITH_FFMPEG" -DSM_FFMPEG_PREFIX="$FF_PREFIX" -DWITH_MINIMAID=OFF
 set +e
 cmake --build sm-build --config "$CONFIG" --target StepMania -- -sdk iphoneos -quiet \
 	-IDEBuildingContinueBuildingAfterErrors=YES > "$WORK/xcodebuild.log" 2>&1
@@ -98,7 +132,7 @@ APP="$(find "$WORK/sm-build" -name 'StepMania.app' -type d -path "*$CONFIG-iphon
 echo "== App: $APP"
 
 echo "== Info.plist as built:"
-plutil -p "$APP/Info.plist" | grep -E "UIDeviceFamily|UIApplicationSceneManifest|UISceneDelegateClassName|UIRequiresFullScreen|CFBundleShortVersionString|CFBundleVersion|CFBundleIcon|DTSDKName|MinimumOSVersion|UILaunchScreen" -A3 | head -60
+plutil -p "$APP/Info.plist" | grep -E "DTPlatformVersion|DTXcode|UIDeviceFamily|UIApplicationSceneManifest|UISceneDelegateClassName|UIRequiresFullScreen|CFBundleShortVersionString|CFBundleVersion|CFBundleIcon|DTSDKName|MinimumOSVersion|UILaunchScreen" -A3 | head -60
 ls "$APP" | grep -i -E "Assets.car|AppIcon" || echo "warning: no compiled icon"
 
 # Sanity checks that catch the usual packaging mistakes.

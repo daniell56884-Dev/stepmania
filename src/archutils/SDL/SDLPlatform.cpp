@@ -180,6 +180,10 @@ void SDLPlatform::RecomputeLayout()
 	SDL_GetWindowSafeArea( g_pWindow, &safe );
 	const float fW = float(wpt), fH = float(hpt);
 	const float s = l.fPixelsPerPoint;
+	/* Keep clear of side insets: on iPhone Duo's outer display (and inner
+	 * landscape) the status bar and camera sit in a vertical strip. */
+	float fSafeX = float(safe.x), fSafeW = float(safe.w);
+	if( fSafeW <= 0 || fSafeX < 0 || fSafeX + fSafeW > fW + 0.5f ) { fSafeX = 0; fSafeW = fW; }
 	l.bDeckVisible = g_bDeckEnabled && TouchDeck::IsAvailable();
 
 	/* Game rectangle in points (top-left origin). */
@@ -193,7 +197,7 @@ void SDLPlatform::RecomputeLayout()
 		const float fTop = float(safe.y);
 		const float fAvailH = fH - fTop;
 		const float fMinDeck = std::max( MIN_DECK_PT, l.bPortrait ? 0.f : fH * MIN_DECK_LANDSCAPE_SHARE );
-		gw = fW;
+		gw = fSafeW;
 		gh = std::min( gw / MIN_GAME_ASPECT, fAvailH - fMinDeck );
 		gh = std::max( gh, 1.0f );
 		if( gw / gh > MAX_GAME_ASPECT * 1.25f )
@@ -201,22 +205,23 @@ void SDLPlatform::RecomputeLayout()
 			// Very wide: keep the picture a sane shape, centred.
 			gw = gh * MAX_GAME_ASPECT * 1.25f;
 		}
-		gx = (fW - gw) / 2;
+		gx = fSafeX + (fSafeW - gw) / 2;
 		gy = fTop;
-		l.fDeckX = 0;
+		l.fDeckX = fSafeX;
 		l.fDeckY = std::round( gy + gh );
-		l.fDeckWidth = fW;
+		l.fDeckWidth = fSafeW;
 		l.fDeckHeight = fH - l.fDeckY;
 	}
 	else
 	{
 		// No deck: use the whole screen, within the supported shapes.
-		const float fAspect = fW / fH;
+		gw = fSafeW;
+		const float fAspect = gw / fH;
 		if( fAspect < MIN_GAME_ASPECT )
-			gh = fW / MIN_GAME_ASPECT;
+			gh = gw / MIN_GAME_ASPECT;
 		else if( fAspect > MAX_GAME_ASPECT * 1.25f )
 			gw = fH * MAX_GAME_ASPECT * 1.25f;
-		gx = (fW - gw) / 2;
+		gx = fSafeX + (fSafeW - gw) / 2;
 		gy = (fH - gh) / 2;
 		l.fDeckX = l.fDeckY = l.fDeckWidth = l.fDeckHeight = 0;
 	}
