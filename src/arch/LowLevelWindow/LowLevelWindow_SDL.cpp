@@ -122,7 +122,7 @@ RString LowLevelWindow_SDL::TryVideoMode( const VideoModeParams &p, bool &bNewDe
 
 #if !defined(IOS)
 	// Desktop (used for testing the SDL path): honour the requested size.
-	if( m_pContext == nullptr )
+	if( m_pContext == nullptr && SDL_getenv("SM_TEST_WINDOW") == nullptr )
 	{
 		SDL_SetWindowFullscreen( pWindow, !p.windowed );
 		if( p.windowed )

@@ -175,9 +175,14 @@ InputHandler_SDL::InputHandler_SDL():
 			const float fAspect = float(cur.width) / float(cur.height);
 			if( std::abs(PREFSMAN->m_fDisplayAspectRatio.Get() - fAspect) > 0.005f )
 			{
+				// The theme was loaded for another shape: reload it fully
+				// (happens on the next frame, before anything is shown).
+				LOG->Trace( "InputHandler_SDL: aspect %.3f -> %.3f, reloading the theme",
+					PREFSMAN->m_fDisplayAspectRatio.Get(), fAspect );
 				PREFSMAN->m_fDisplayAspectRatio.Set( fAspect );
 				THEME->UpdateLuaGlobals();
 				THEME->ReloadSubscribers();
+				GameLoop::ChangeTheme( THEME->GetCurThemeName() );
 			}
 		}
 	}

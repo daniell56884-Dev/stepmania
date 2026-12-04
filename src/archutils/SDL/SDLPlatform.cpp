@@ -89,7 +89,10 @@ bool SDLPlatform::Init()
 	SDL_GL_SetAttribute( SDL_GL_CONTEXT_MAJOR_VERSION, 2 );
 	SDL_GL_SetAttribute( SDL_GL_CONTEXT_MINOR_VERSION, 1 );
 	const SDL_WindowFlags flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN;
-	const int w = 854, h = 480;
+	int w = 854, h = 480;
+	// Desktop testing of phone screens: SM_TEST_WINDOW=626x890
+	if( const char *sz = SDL_getenv("SM_TEST_WINDOW") )
+		SDL_sscanf( sz, "%dx%d", &w, &h );
 	g_bDeckEnabled = IsTouchDevice();
 #endif
 	SDL_GL_SetAttribute( SDL_GL_DOUBLEBUFFER, 1 );

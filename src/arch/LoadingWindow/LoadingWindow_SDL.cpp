@@ -3,6 +3,9 @@
 #include "RageUtil.h"
 #include "archutils/SDL/SDLPlatform.h"
 #include "archutils/SDL/TouchDeck.h"
+#include "PrefsManager.h"
+
+#include <cmath>
 
 LoadingWindow_SDL::LoadingWindow_SDL()
 {
@@ -21,6 +24,17 @@ RString LoadingWindow_SDL::Init()
 {
 	if( !SDLPlatform::Init() )
 		return "Couldn't create the SDL window";
+
+	/* The window exists now, so we know the shape of the game area. Tell the
+	 * preferences before the theme is loaded, so it is laid out for this
+	 * screen from the start. */
+	if( SDLPlatform::IsTouchDevice() && PREFSMAN )
+	{
+		SDLPlatform::RecomputeLayout();
+		const float fAspect = SDLPlatform::GetLayout().GameAspect();
+		if( std::abs(PREFSMAN->m_fDisplayAspectRatio.Get() - fAspect) > 0.005f )
+			PREFSMAN->m_fDisplayAspectRatio.Set( fAspect );
+	}
 	m_sText = "Loading...";
 	Refresh();
 	return RString();
