@@ -13,7 +13,7 @@ working on any recent iPhone or iPad.
     at once for jumps, and slide your finger from pad to pad. A small "Hold
     to exit" button sits above the pads, so holding it works like holding
     Back on a cabinet.
-  * **In menus:** ◀ ▲ ▼ ▶, Select, Back, Start and a Keyboard key.
+  * **In menus:** ◀ ▲ ▼ ▶, Folders, Select, Back, Keyboard and Start.
   The pads press whatever keys are bound in *Options → Config Key/Joy
   Mappings*, so remapping still works.
 * **The iPhone keyboard** pops up on its own on any text-entry screen, such
@@ -30,6 +30,18 @@ working on any recent iPhone or iPad.
   whenever nobody has joined. It never happens in the middle of a song or
   while you're picking one.
 * **Low-latency audio** through RemoteIO, with a 5 ms buffer.
+* **Songs from iCloud Drive.** Tap **Folders** on the menu controls, then
+  **Link a folder…**, and pick any folder in iCloud Drive (or anywhere in
+  Files). The app remembers it and loads it on every launch, with no copying.
+  It works out what you picked:
+  * a whole StepMania folder (containing `Songs/`, `Themes/`, `NoteSkins/`…),
+  * a folder full of song packs,
+  * a single pack,
+  * or a single song.
+  Files that are only stored in iCloud are downloaded in the background.
+  Linked folders are read-only, so the game never changes anything in your
+  iCloud. Restart after linking (or use *Options → Reload Songs*). Open the
+  same menu to unlink a folder or to download everything now.
 * **Your files** live in the Files app under *On My iPhone → StepMania*.
   Copy song packs into `StepMania/Songs/<Pack Name>/<Song>/`. Themes,
   NoteSkins, Courses and your profile (`Save/`) live there too.
@@ -89,6 +101,7 @@ works the same way.
 | Loading window that keeps iOS happy | `src/arch/LoadingWindow/LoadingWindow_SDL.*` |
 | RemoteIO audio | `src/arch/Sound/RageSoundDriver_iOS.*` |
 | Paths, Files-app folders, URLs, clipboard | `src/arch/ArchHooks/ArchHooks_iOS.*` |
+| Linked iCloud Drive / Files folders | `src/archutils/iOS/ExternalFolders_iOS.mm` |
 | Build | `ios/build.sh`, `.github/workflows/ios-ipa.yml` |
 
 * StepMania's renderer is desktop OpenGL 1.x/2.x. On iOS it runs on

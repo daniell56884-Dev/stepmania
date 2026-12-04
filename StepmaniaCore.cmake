@@ -231,7 +231,7 @@ elseif(SM_IOS)
     message(FATAL_ERROR "Set SM_GL4ES_LIBRARY and SM_GL4ES_ALIASES (see ios/build.sh).")
   endif()
 
-  foreach(fw UIKit Foundation AVFoundation AudioToolbox CoreAudio QuartzCore CoreGraphics)
+  foreach(fw UIKit Foundation AVFoundation AudioToolbox CoreAudio QuartzCore CoreGraphics UniformTypeIdentifiers)
     find_library(IOS_FRAME_${fw} ${fw} REQUIRED)
     list(APPEND SM_IOS_FRAMEWORKS "${IOS_FRAME_${fw}}")
   endforeach()

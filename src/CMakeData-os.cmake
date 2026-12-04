@@ -5,11 +5,13 @@ if(SM_IOS)
               "archutils/Unix/SpecialDirs.cpp"
               "archutils/Common/PthreadHelpers.cpp"
               "archutils/SDL/SDLPlatform.cpp"
-              "archutils/iOS/TouchDeck_iOS.mm")
+              "archutils/iOS/TouchDeck_iOS.mm"
+              "archutils/iOS/ExternalFolders_iOS.mm")
   list(APPEND SMDATA_OS_HPP
               "archutils/Unix/arch_setup.h"
               "archutils/SDL/SDLPlatform.h"
-              "archutils/SDL/TouchDeck.h")
+              "archutils/SDL/TouchDeck.h"
+              "archutils/SDL/ExternalFolders.h")
   source_group("OS Specific\\\\iOS" FILES ${SMDATA_OS_SRC} ${SMDATA_OS_HPP})
 elseif(APPLE)
   list(APPEND SMDATA_OS_DARWIN_SRC

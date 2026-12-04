@@ -16,6 +16,7 @@
 #include "RageDisplay.h"
 #include "archutils/SDL/SDLPlatform.h"
 #include "archutils/SDL/TouchDeck.h"
+#include "archutils/SDL/ExternalFolders.h"
 
 #include <SDL3/SDL.h>
 
@@ -35,7 +36,7 @@ namespace
 	enum DeckIds
 	{
 		DECK_MENU_LEFT = 1, DECK_MENU_RIGHT, DECK_MENU_UP, DECK_MENU_DOWN,
-		DECK_START, DECK_BACK, DECK_SELECT, DECK_KEYBOARD,
+		DECK_START, DECK_BACK, DECK_SELECT, DECK_KEYBOARD, DECK_FOLDERS,
 		DECK_LANE_FIRST = 100
 	};
 
@@ -343,6 +344,12 @@ void InputHandler_SDL::OnDeckButton( int iId, bool bDown )
 			m_bTextInputForced = !m_bTextInputForced;
 		return;
 	}
+	if( iId == DECK_FOLDERS )
+	{
+		if( !bDown )
+			ExternalFolders::ShowManager();
+		return;
+	}
 	auto it = m_DeckButtonToKey.find( iId );
 	if( it == m_DeckButtonToKey.end() )
 		return;
@@ -364,7 +371,7 @@ void InputHandler_SDL::UpdateDeck()
 
 	auto add = [&]( int id, TouchDeck::Icon icon, const RString &sLabel, bool bLane, DeviceButton key )
 	{
-		if( key == DeviceButton_Invalid && id != DECK_KEYBOARD )
+		if( key == DeviceButton_Invalid && id != DECK_KEYBOARD && id != DECK_FOLDERS )
 			return;
 		TouchDeck::Button b;
 		b.iId = id; b.icon = icon; b.sLabel = sLabel; b.bLane = bLane;
@@ -399,6 +406,8 @@ void InputHandler_SDL::UpdateDeck()
 		add( DECK_MENU_UP, TouchDeck::Icon_Up, "", false, KeyForMenuButton(GAME_BUTTON_MENUUP, KEY_UP) );
 		add( DECK_MENU_DOWN, TouchDeck::Icon_Down, "", false, KeyForMenuButton(GAME_BUTTON_MENUDOWN, KEY_DOWN) );
 		add( DECK_MENU_RIGHT, TouchDeck::Icon_Right, "", false, KeyForMenuButton(GAME_BUTTON_MENURIGHT, KEY_RIGHT) );
+		if( ExternalFolders::IsAvailable() )
+			add( DECK_FOLDERS, TouchDeck::Icon_Folder, "Folders", false, DeviceButton_Invalid );
 		add( DECK_SELECT, TouchDeck::Icon_Select, "Select", false, KeyForMenuButton(GAME_BUTTON_SELECT, KEY_SLASH) );
 		add( DECK_BACK, TouchDeck::Icon_Back, "Back", false, KeyForMenuButton(GAME_BUTTON_BACK, KEY_ESC) );
 		add( DECK_KEYBOARD, TouchDeck::Icon_Keyboard, "Keyboard", false, DeviceButton_Invalid );

@@ -27,7 +27,7 @@ namespace TouchDeck
 		Icon_Left, Icon_Down, Icon_Up, Icon_Right,
 		Icon_UpLeft, Icon_UpRight, Icon_DownLeft, Icon_DownRight,
 		Icon_Center,
-		Icon_Start, Icon_Back, Icon_Select, Icon_Keyboard
+		Icon_Start, Icon_Back, Icon_Select, Icon_Keyboard, Icon_Folder
 	};
 
 	struct Button

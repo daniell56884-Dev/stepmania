@@ -1,6 +1,7 @@
 #include "global.h"
 #include "TouchDeck.h"
 #include "SDLPlatform.h"
+#include "ExternalFolders.h"
 
 /* Desktop builds have no touch deck. */
 void TouchDeck::Init( SDL_Window * ) { }
@@ -12,6 +13,10 @@ void TouchDeck::SetButtons( Mode, const std::vector<Button> & ) { }
 void TouchDeck::SetLit( int, bool ) { }
 void TouchDeck::SetLoadingText( const std::string & ) { }
 void TouchDeck::Raise() { }
+
+bool ExternalFolders::IsAvailable() { return false; }
+void ExternalFolders::MountAll() { }
+void ExternalFolders::ShowManager() { }
 
 /*
  * (c) 2026 StepMania iOS port contributors

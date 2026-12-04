@@ -58,6 +58,7 @@ static NSString *SymbolForIcon( Icon icon )
 	case Icon_Back:      return @"xmark.circle.fill";
 	case Icon_Select:    return @"square.grid.2x2.fill";
 	case Icon_Keyboard:  return @"keyboard";
+	case Icon_Folder:    return @"folder.badge.plus";
 	default:             return nil;
 	}
 }
@@ -214,13 +215,23 @@ static NSString *SymbolForIcon( Icon icon )
 	}
 	else
 	{
-		const NSUInteger cols = 4;
-		const NSUInteger rows = MAX( (others.count + cols - 1) / cols, (NSUInteger)1 );
-		const CGFloat w = (r.size.width - gap * (cols - 1)) / cols;
+		// Two rows: the first half of the buttons on top, the rest below,
+		// each row spread across the full width.
+		const NSUInteger n = others.count;
+		const NSUInteger rows = n > 4 ? 2 : 1;
+		const NSUInteger topCount = (n + 1) / rows;
 		const CGFloat h = (r.size.height - gap * (rows - 1)) / rows;
-		for( NSUInteger i = 0; i < others.count; ++i )
-			others[i].frame = CGRectMake( r.origin.x + (i % cols) * (w + gap),
-				r.origin.y + (i / cols) * (h + gap), w, h );
+		for( NSUInteger row = 0; row < rows; ++row )
+		{
+			const NSUInteger first = row == 0 ? 0 : topCount;
+			const NSUInteger count = row == 0 ? MIN( topCount, n ) : n - topCount;
+			if( count == 0 )
+				continue;
+			const CGFloat w = (r.size.width - gap * (count - 1)) / count;
+			for( NSUInteger i = 0; i < count; ++i )
+				others[first + i].frame = CGRectMake( r.origin.x + i * (w + gap),
+					r.origin.y + row * (h + gap), w, h );
+		}
 	}
 }
 

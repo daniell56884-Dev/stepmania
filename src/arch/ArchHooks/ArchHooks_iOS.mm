@@ -5,6 +5,7 @@
 #include "RageFileManager.h"
 #include "ProductInfo.h"
 #include "archutils/SDL/SDLPlatform.h"
+#include "archutils/SDL/ExternalFolders.h"
 
 #include <cstdint>
 #include <ctime>
@@ -125,6 +126,9 @@ void ArchHooks::MountUserFilesystems( const RString &sDirOfExecutable )
 	const std::string logs = PathForDirectory( NSLibraryDirectory ) + "/Logs/" PRODUCT_ID;
 	MakeDir( logs );
 	FILEMAN->Mount( "dir", logs, "/Logs" );
+
+	// Folders the user linked from iCloud Drive / Files.
+	ExternalFolders::MountAll();
 }
 
 /*
