@@ -183,10 +183,13 @@ static NSString *SymbolForIcon( Icon icon )
 {
 	[super layoutSubviews];
 	const CGFloat gap = 6;
-	// Keep clear of the home indicator / rounded corners.
+	// Keep clear of the home indicator at the bottom, but use the full width:
+	// on iPhone Duo the side inset is the (hidden) status-bar/camera strip, and
+	// honouring it pushes the pads off-centre.
 	const UIEdgeInsets safe = self.safeAreaInsets;
-	const CGRect r = CGRectMake( MAX(gap, safe.left), gap,
-		self.bounds.size.width - MAX(gap, safe.left) - MAX(gap, safe.right),
+	const CGFloat side = gap * 2;
+	const CGRect r = CGRectMake( side, gap,
+		self.bounds.size.width - side * 2,
 		self.bounds.size.height - gap - MAX(gap, safe.bottom) );
 
 	NSMutableArray<SMDeckButton *> *lanes = [NSMutableArray array];
