@@ -346,6 +346,113 @@ static NSString *SymbolForIcon( Icon icon )
 static SMDeckView *g_Deck = nil;
 static UILabel *g_LoadingLabel = nil;
 
+// ---------------------------------------------------------------------------
+// Bar on top of the system keyboard: "Hide keyboard" and "Start".
+
+static UIView *g_KeyboardBar = nil;
+static bool g_bKeyboardBarEnabled = false;
+static int g_iKbHideId = 0, g_iKbStartId = 0;
+static CGRect g_KeyboardScreenFrame = CGRectZero;
+static id g_KeyboardObserver = nil;
+
+static UIWindow *SDLUIWindow();
+
+static void LayoutKeyboardBar()
+{
+	if( g_KeyboardBar == nil )
+		return;
+	UIWindow *win = SDLUIWindow();
+	if( win == nil || !g_bKeyboardBarEnabled || CGRectIsEmpty(g_KeyboardScreenFrame) )
+	{
+		g_KeyboardBar.hidden = YES;
+		return;
+	}
+	const CGRect kb = [win convertRect:g_KeyboardScreenFrame fromCoordinateSpace:win.windowScene.screen.coordinateSpace];
+	if( kb.origin.y >= win.bounds.size.height - 1 )
+	{
+		g_KeyboardBar.hidden = YES; // keyboard is off screen
+		return;
+	}
+	const CGFloat h = 52;
+	g_KeyboardBar.frame = CGRectMake( 0, kb.origin.y - h, win.bounds.size.width, h );
+	g_KeyboardBar.hidden = NO;
+	if( g_KeyboardBar.superview != win )
+		[win addSubview:g_KeyboardBar];
+	[win bringSubviewToFront:g_KeyboardBar];
+}
+
+static UIButton *MakeBarButton( NSString *title, NSString *symbol, UIColor *tint )
+{
+	UIButtonConfiguration *cfg = [UIButtonConfiguration filledButtonConfiguration];
+	cfg.title = title;
+	cfg.image = [UIImage systemImageNamed:symbol];
+	cfg.imagePadding = 6;
+	cfg.baseBackgroundColor = [UIColor colorWithWhite:0.16 alpha:1];
+	cfg.baseForegroundColor = tint;
+	cfg.cornerStyle = UIButtonConfigurationCornerStyleLarge;
+	UIButton *b = [UIButton buttonWithConfiguration:cfg primaryAction:nil];
+	b.translatesAutoresizingMaskIntoConstraints = NO;
+	return b;
+}
+
+static void CreateKeyboardBar()
+{
+	if( g_KeyboardBar != nil )
+		return;
+	UIView *bar = [[UIView alloc] initWithFrame:CGRectZero];
+	bar.backgroundColor = [UIColor colorWithWhite:0.06 alpha:0.96];
+	bar.hidden = YES;
+
+	UIButton *hide = MakeBarButton( @"Hide keyboard", @"keyboard.chevron.compact.down", [UIColor colorWithWhite:0.9 alpha:1] );
+	[hide addAction:[UIAction actionWithHandler:^(UIAction *action) {
+		if( g_Callback ) { g_Callback( g_iKbHideId, true ); g_Callback( g_iKbHideId, false ); }
+	}] forControlEvents:UIControlEventTouchUpInside];
+
+	UIButton *start = MakeBarButton( @"Start", @"checkmark.circle.fill", ColorForIcon(Icon_Start) );
+	[start addAction:[UIAction actionWithHandler:^(UIAction *action) {
+		if( g_Callback ) g_Callback( g_iKbStartId, true );
+	}] forControlEvents:UIControlEventTouchDown];
+	[start addAction:[UIAction actionWithHandler:^(UIAction *action) {
+		if( g_Callback ) g_Callback( g_iKbStartId, false );
+	}] forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
+
+	[bar addSubview:hide];
+	[bar addSubview:start];
+	[NSLayoutConstraint activateConstraints:@[
+		[hide.leadingAnchor constraintEqualToAnchor:bar.leadingAnchor constant:12],
+		[hide.centerYAnchor constraintEqualToAnchor:bar.centerYAnchor],
+		[hide.heightAnchor constraintEqualToConstant:40],
+		[start.trailingAnchor constraintEqualToAnchor:bar.trailingAnchor constant:-12],
+		[start.centerYAnchor constraintEqualToAnchor:bar.centerYAnchor],
+		[start.heightAnchor constraintEqualToConstant:40],
+		[start.widthAnchor constraintGreaterThanOrEqualToConstant:110],
+	]];
+	g_KeyboardBar = bar;
+
+	g_KeyboardObserver = [[NSNotificationCenter defaultCenter]
+		addObserverForName:UIKeyboardWillChangeFrameNotification object:nil
+		queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *note) {
+			g_KeyboardScreenFrame = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
+			LayoutKeyboardBar();
+		}];
+	[[NSNotificationCenter defaultCenter]
+		addObserverForName:UIKeyboardWillHideNotification object:nil
+		queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *note) {
+			g_KeyboardScreenFrame = CGRectZero;
+			LayoutKeyboardBar();
+		}];
+}
+
+void TouchDeck::SetKeyboardBar( bool bEnabled, int iHideId, int iStartId )
+{
+	g_iKbHideId = iHideId;
+	g_iKbStartId = iStartId;
+	if( bEnabled )
+		CreateKeyboardBar();
+	g_bKeyboardBarEnabled = bEnabled;
+	LayoutKeyboardBar();
+}
+
 static UIWindow *SDLUIWindow()
 {
 	if( g_pSDLWindow == nullptr )
@@ -403,6 +510,8 @@ void TouchDeck::Raise()
 		[win addSubview:g_Deck];
 	if( g_Deck )
 		[win bringSubviewToFront:g_Deck];
+	if( g_KeyboardBar && !g_KeyboardBar.hidden )
+		[win bringSubviewToFront:g_KeyboardBar];
 	if( g_LoadingLabel )
 		[win bringSubviewToFront:g_LoadingLabel];
 }

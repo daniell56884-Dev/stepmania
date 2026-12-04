@@ -13,6 +13,7 @@ void TouchDeck::SetButtons( Mode, const std::vector<Button> & ) { }
 void TouchDeck::SetLit( int, bool ) { }
 void TouchDeck::SetLoadingText( const std::string & ) { }
 void TouchDeck::Raise() { }
+void TouchDeck::SetKeyboardBar( bool, int, int ) { }
 
 bool ExternalFolders::IsAvailable() { return false; }
 void ExternalFolders::MountAll() { }

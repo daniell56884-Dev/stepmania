@@ -57,6 +57,10 @@ namespace TouchDeck
 	void SetLoadingText( const std::string &sText );
 	/* Keep the deck above the game view (SDL may swap its views). */
 	void Raise();
+	/* A bar that sits on top of the on-screen keyboard while it is up, with
+	 * "Hide keyboard" and "Start" buttons (the keyboard covers the deck).
+	 * They report iHideId / iStartId through the button callback. */
+	void SetKeyboardBar( bool bEnabled, int iHideId, int iStartId );
 }
 
 #endif

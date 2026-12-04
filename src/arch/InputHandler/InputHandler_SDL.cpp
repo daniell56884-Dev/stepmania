@@ -37,6 +37,7 @@ namespace
 	{
 		DECK_MENU_LEFT = 1, DECK_MENU_RIGHT, DECK_MENU_UP, DECK_MENU_DOWN,
 		DECK_START, DECK_BACK, DECK_SELECT, DECK_KEYBOARD, DECK_FOLDERS,
+		DECK_KB_HIDE, DECK_KB_START,
 		DECK_LANE_FIRST = 100
 	};
 
@@ -155,6 +156,7 @@ namespace
 
 InputHandler_SDL::InputHandler_SDL():
 	m_iDeckMode(-1), m_bTextInputActive(false), m_bTextInputForced(false),
+	m_bTextInputSuppressed(false), m_pTextInputScreen(nullptr),
 	m_iNextOtherKey(0), m_iAppliedLayoutSerial(0), m_iMaxFingersInGesture(0)
 {
 	SDLPlatform::Init();
@@ -318,6 +320,12 @@ void InputHandler_SDL::OnEvent( const SDL_Event &e )
 		const float dx = t.x - t.x0, dy = t.y - t.y0;
 		const float fDist = std::sqrt( dx*dx + dy*dy );
 		const float fSecs = t.start.Ago();
+		// While typing, a tap on the picture puts the keyboard away.
+		if( m_bTextInputActive && iFingers == 1 && fDist < 20 && fSecs < 0.5f )
+		{
+			HideKeyboard();
+			break;
+		}
 		if( iFingers >= 2 )
 		{
 			if( m_Touches.empty() && fDist < 30 && fSecs < 0.5f )
@@ -346,7 +354,26 @@ void InputHandler_SDL::OnDeckButton( int iId, bool bDown )
 	if( iId == DECK_KEYBOARD )
 	{
 		if( bDown )
-			m_bTextInputForced = !m_bTextInputForced;
+		{
+			if( m_bTextInputActive )
+				HideKeyboard();
+			else
+			{
+				m_bTextInputForced = true;
+				m_bTextInputSuppressed = false;
+			}
+		}
+		return;
+	}
+	if( iId == DECK_KB_HIDE )
+	{
+		if( bDown )
+			HideKeyboard();
+		return;
+	}
+	if( iId == DECK_KB_START )
+	{
+		PressKey( KeyForMenuButton(GAME_BUTTON_START, KEY_ENTER), bDown );
 		return;
 	}
 	if( iId == DECK_FOLDERS )
@@ -434,15 +461,40 @@ void InputHandler_SDL::UpdateDeck()
 	TouchDeck::SetButtons( bGameplay ? TouchDeck::Mode_Gameplay : TouchDeck::Mode_Menu, vButtons );
 }
 
+void InputHandler_SDL::HideKeyboard()
+{
+	m_bTextInputForced = false;
+	m_bTextInputSuppressed = true; // until the screen changes or Keyboard is pressed
+}
+
 void InputHandler_SDL::UpdateTextInput()
 {
 	Screen *pScreen = TopScreen();
+	if( pScreen != m_pTextInputScreen )
+	{
+		m_pTextInputScreen = pScreen;
+		m_bTextInputSuppressed = false;
+	}
 	const bool bTextScreen = pScreen != nullptr && dynamic_cast<ScreenTextEntry *>( pScreen ) != nullptr;
 	if( InGameplay() )
 		m_bTextInputForced = false;
-	const bool bWant = bTextScreen || m_bTextInputForced;
+
+	// If iOS put the keyboard away by itself, don't keep it "on" invisibly.
+	SDL_Window *pWin = SDLPlatform::GetWindow();
+	if( m_bTextInputActive && pWin != nullptr && SDL_HasScreenKeyboardSupport() )
+	{
+		if( SDL_ScreenKeyboardShown(pWin) )
+			m_KeyboardShownTimer.Touch();
+		else if( m_KeyboardShownTimer.Ago() > 1.0f )
+			HideKeyboard();
+	}
+
+	const bool bWant = (bTextScreen && !m_bTextInputSuppressed) || m_bTextInputForced;
 	if( bWant == m_bTextInputActive )
 		return;
+	if( bWant )
+		m_KeyboardShownTimer.Touch();
+	TouchDeck::SetKeyboardBar( bWant, DECK_KB_HIDE, DECK_KB_START );
 
 	SDL_Window *pWindow = SDLPlatform::GetWindow();
 	if( bWant )

@@ -36,6 +36,7 @@ private:
 	void TypeCodepoint( unsigned cp );
 	void UpdateDeck();
 	void UpdateTextInput();
+	void HideKeyboard();
 	void ApplyLayoutIfNeeded();
 
 	// Touch-deck state
@@ -47,6 +48,9 @@ private:
 	// Text input
 	bool m_bTextInputActive;
 	bool m_bTextInputForced;	// user pressed the keyboard key on the deck
+	bool m_bTextInputSuppressed;	// user put the keyboard away on this screen
+	const class Screen *m_pTextInputScreen;
+	RageTimer m_KeyboardShownTimer;
 	std::map<int, wchar_t> m_OtherKeyChars;	// KEY_OTHER_n -> character
 	int m_iNextOtherKey;
 
