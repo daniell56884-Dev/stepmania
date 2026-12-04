@@ -28,6 +28,8 @@ REGISTER_INPUT_HANDLER_CLASS2( SDL, SDL );
 /* Turn off to hide the on-screen controls (e.g. when playing with a game
  * controller or a USB dance pad) and give the whole screen to the game. */
 static Preference<bool> g_bTouchControls( "TouchControls", true );
+// Bumped when we change what a touch device gets by default (applied once).
+static Preference<int> g_iTouchDefaultsVersion( "TouchDefaultsVersion", 0 );
 
 namespace
 {
@@ -166,6 +168,15 @@ InputHandler_SDL::InputHandler_SDL():
 	// If this changes the layout, ApplyLayoutIfNeeded() picks it up.
 	m_iAppliedLayoutSerial = SDLPlatform::GetLayoutSerial();
 	SDLPlatform::SetDeckEnabled( SDLPlatform::IsTouchDevice() && g_bTouchControls.Get() );
+
+	// Touch defaults: one player's arrows go in the middle of the screen,
+	// above the pads, instead of off to the left. Still changeable in Options.
+	if( SDLPlatform::IsTouchDevice() && g_iTouchDefaultsVersion.Get() < 1 )
+	{
+		if( IPreference *pCenter = IPreference::GetPreferenceByName("Center1Player") )
+			pCenter->FromString( "1" );
+		g_iTouchDefaultsVersion.Set( 1 );
+	}
 
 	/* We're created right after the display, before any screen is loaded:
 	 * make the theme's aspect ratio match the area the game is drawn in. */
