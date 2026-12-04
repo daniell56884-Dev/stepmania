@@ -10,6 +10,14 @@ on:
       run_id:
         description: "ID of the iOS IPA run to publish"
         required: true
+      tag:
+        description: "Release tag (ios-latest = rolling pre-release; anything else = a new release)"
+        required: false
+        default: "ios-latest"
+      title:
+        description: "Release title (for a new release)"
+        required: false
+        default: ""
   workflow_run:
     workflows: [ "iOS IPA" ]
     types: [ completed ]
@@ -30,16 +38,39 @@ jobs:
           run-id: ${{ github.event.inputs.run_id || github.event.workflow_run.id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish to the ios-latest release
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          TAG: ${{ github.event.inputs.tag || 'ios-latest' }}
+          TITLE: ${{ github.event.inputs.title }}
         run: |
           ls -la StepMania.ipa
-          if ! gh release view ios-latest > /dev/null 2>&1; then
-            gh release create ios-latest --prerelease --target "$SHA" \
-              --title "StepMania for iPhone (latest build)" \
-              --notes "Unsigned IPA. Install with Sideloadly or AltStore. See ios/README.md."
+          if [ "$TAG" = "ios-latest" ]; then
+            if ! gh release view ios-latest > /dev/null 2>&1; then
+              gh release create ios-latest --prerelease --target "$SHA" \
+                --title "StepMania for iPhone (latest build)" \
+                --notes "Unsigned IPA. Install with Sideloadly or AltStore. See ios/README.md."
+            fi
+            gh release upload ios-latest StepMania.ipa --clobber
+          else
+            cat > notes.md <<'NOTES'
+          StepMania 5 for iPhone and iPad, built for the foldable iPhone Duo.
+
+          **Install:** download `StepMania.ipa` below and sideload it with Sideloadly or AltStore (it is unsigned). On the phone, enable Settings → Privacy & Security → Developer Mode.
+
+          **What's in it**
+          - Touch pads at the bottom of the screen with lit arrow indicators during songs; menu buttons (arrows, Select, Back, Start, Keyboard, Folders) elsewhere
+          - The iPhone keyboard on text-entry screens; swipe and two-finger-tap gestures in menus
+          - Fold- and rotation-aware layout that uses the full width without cutting the theme off (4:3 in portrait, 16:9 in landscape)
+          - Link song folders from iCloud Drive or anywhere in Files (Folders button)
+          - Songs, themes and noteskins in Files → On My iPhone → StepMania
+          - Low-latency RemoteIO audio
+
+          Not yet: movie backgrounds. Details: ios/README.md on the ios-port branch.
+          NOTES
+            sed -i 's/^          //' notes.md
+            gh release create "$TAG" StepMania.ipa --latest --target "$SHA" \
+              --title "${TITLE:-$TAG}" --notes-file notes.md
           fi
-          gh release upload ios-latest StepMania.ipa --clobber

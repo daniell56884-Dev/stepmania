@@ -56,9 +56,28 @@
 		<key>UIColorName</key>
 		<string></string>
 	</dict>
+	<!-- Opt in to the UIScene life cycle. Without this, iOS treats the app as
+	     a legacy fixed-size app and shows it in a compatibility box on new
+	     screens (e.g. both displays of the foldable iPhone Duo). SDL 3.4
+	     provides the scene delegate. -->
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>SDLSceneConfiguration</string>
+					<key>UISceneDelegateClassName</key>
+					<string>SDLUIKitSceneDelegate</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
 	<key>UIStatusBarHidden</key>
-	<true/>
-	<key>UIRequiresFullScreen</key>
 	<true/>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
