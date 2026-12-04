@@ -10,7 +10,7 @@
 # when installing (see ios/README.md).
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${WORK:-$ROOT/build-ios}"
 CONFIG="${CONFIG:-Release}"
 DEPLOYMENT_TARGET="${DEPLOYMENT_TARGET:-16.0}"
