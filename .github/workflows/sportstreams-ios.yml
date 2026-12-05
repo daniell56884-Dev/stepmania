@@ -1,0 +1,76 @@
+name: SportStreams iOS
+
+# Builds the SwiftUI app in SportStreams/ for the iOS Simulator and for
+# devices (unsigned), whenever anything in that folder changes.
+
+on:
+  push:
+    paths:
+      - 'SportStreams/**'
+      - '!SportStreams/**.md'
+      - '.github/workflows/sportstreams-ios.yml'
+  pull_request:
+    paths:
+      - 'SportStreams/**'
+      - '!SportStreams/**.md'
+      - '.github/workflows/sportstreams-ios.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: macos-26
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Simulator
+            destination: generic/platform=iOS Simulator
+          - name: Device
+            destination: generic/platform=iOS
+    env:
+      PROJECT: SportStreams/SportStreams.xcodeproj
+      SCHEME: SportStreams
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 26 or later
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          if [ -z "$XCODE" ]; then
+            echo "::error::No Xcode 26+ found on this runner"
+            ls -d /Applications/Xcode*.app
+            exit 1
+          fi
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          xcrun swift --version
+
+      - name: Build
+        run: |
+          xcodebuild build \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Debug \
+            -destination '${{ matrix.destination }}' \
+            -derivedDataPath build/DerivedData \
+            -resultBundlePath "build/SportStreams-${{ matrix.name }}.xcresult" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO
+
+      - name: Upload result bundle
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SportStreams-${{ matrix.name }}-xcresult
+          path: build/SportStreams-${{ matrix.name }}.xcresult
+          if-no-files-found: ignore
+          retention-days: 7

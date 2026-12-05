@@ -18,6 +18,8 @@ xcodebuild -project SportStreams/SportStreams.xcodeproj -scheme SportStreams \
   -destination 'generic/platform=iOS Simulator' build
 ```
 
+CI: `.github/workflows/sportstreams-ios.yml` builds the app, unsigned, for the iOS Simulator and for devices on a `macos-26` runner with the newest Xcode 26+ installed there. It runs whenever something in this folder changes, and you can also start it by hand from the Actions tab.
+
 Files you add under `SportStreams/SportStreams/` join the target automatically. You don't need to edit the project file.
 
 ## Info.plist
