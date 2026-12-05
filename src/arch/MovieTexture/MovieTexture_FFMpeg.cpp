@@ -109,6 +109,8 @@ RageSurface* RageMovieTextureDriver_FFMpeg::AVCodecCreateCompatibleSurface(int i
 		pfd->masks[0], pfd->masks[1], pfd->masks[2], pfd->masks[3]);
 }
 
+static RString averr_ssprintf(int err, const char* fmt, ...);
+
 MovieDecoder_FFMpeg::MovieDecoder_FFMpeg()
 {
 	FixLilEndian();
@@ -157,44 +159,105 @@ void MovieDecoder_FFMpeg::Init()
 
 float MovieDecoder_FFMpeg::GetTimestamp() const
 {
+	const int n = display_frame_num_;
 	// Always display the first frame.
-	if (display_frame_num_ == 0) {
+	if (n == 0 || rewind_requested_) {
 		return 0;
 	}
 
+	std::lock_guard<std::mutex> guard(buffer_mutex_);
 	// In a logical situation, this means that display is outpacing decoding.
-	if (display_frame_num_ >= static_cast<int>(frame_buffer_.size())) {
+	if (n >= static_cast<int>(frame_buffer_.size())) {
 		return 0;
 	}
-	return frame_buffer_[display_frame_num_]->frame_timestamp;
+	return frame_buffer_[n]->frame_timestamp;
 }
 
 bool MovieDecoder_FFMpeg::IsCurrentFrameReady() {
-	// We're displaying faster than decoding. Do not even try to display the frame.
-	if (display_frame_num_ >= static_cast<int>(frame_buffer_.size())) {
+	if (rewind_requested_) {
 		return false;
+	}
+	const int n = display_frame_num_;
+	FrameHolder* fh;
+	{
+		std::lock_guard<std::mutex> guard(buffer_mutex_);
+		// We're displaying faster than decoding. Do not even try to display the frame.
+		if (n >= static_cast<int>(frame_buffer_.size())) {
+			return false;
+		}
+		fh = frame_buffer_[n].get();
 	}
 	// If the whole movie is decoded, then the frame is definitely ready.
 	if (end_of_file_) {
 		return true;
 	}
 
-
-	std::lock_guard<std::mutex> lock(frame_buffer_[display_frame_num_]->lock);
-	if (frame_buffer_[display_frame_num_]->skip) {
-		LOG->Info("Frame %i not decoded, skipping...", display_frame_num_);
+	std::lock_guard<std::mutex> lock(fh->lock);
+	if (fh->skip) {
+		LOG->Info("Frame %i not decoded, skipping...", n);
 		return true;
 	}
-	if (!frame_buffer_[display_frame_num_]->decoded) {
-		LOG->Info("Frame %i not decoded and was not skipped, total frames: %i", display_frame_num_, total_frames_);
+	if (!fh->decoded) {
+		LOG->Info("Frame %i not decoded and was not skipped, total frames: %i", n, total_frames_.load());
 	}
-	return frame_buffer_[display_frame_num_]->decoded;
+	return fh->decoded;
+}
+
+void MovieDecoder_FFMpeg::ReleaseOldFrames()
+{
+	std::lock_guard<std::mutex> guard(buffer_mutex_);
+	if (rewind_requested_) {
+		return;
+	}
+	// Keep the frame on screen and the one before it.
+	const int upto = std::min(static_cast<int>(display_frame_num_) - 2, static_cast<int>(frame_buffer_.size()));
+	for (; release_upto_ < upto; ++release_upto_) {
+		FrameHolder* fh = frame_buffer_[release_upto_].get();
+		std::lock_guard<std::mutex> lock(fh->lock);
+		avcodec::av_frame_unref(fh->frame);
+		avcodec::av_packet_unref(fh->packet);
+		released_any_ = true;
+	}
+}
+
+int MovieDecoder_FFMpeg::ResetToStart()
+{
+	{
+		std::lock_guard<std::mutex> guard(buffer_mutex_);
+		frame_buffer_.clear();
+		release_upto_ = 0;
+		released_any_ = false;
+	}
+	const std::int64_t start = av_stream_->start_time != AV_NOPTS_VALUE ? av_stream_->start_time : 0;
+	int ret = avcodec::av_seek_frame(av_format_context_, av_stream_->index, start, AVSEEK_FLAG_BACKWARD);
+	if (ret < 0) {
+		ret = avcodec::avformat_seek_file(av_format_context_, -1, INT64_MIN, 0, INT64_MAX, 0);
+	}
+	if (ret < 0) {
+		LOG->Warn("%s", averr_ssprintf(ret, "Couldn't seek movie back to the start").c_str());
+		return -1;
+	}
+	avcodec::avcodec_flush_buffers(av_stream_codec_);
+	end_of_file_ = 0;
+	current_packet_offset_ = -1;
+	first_frame_ = true;
+
+	int status = DecodeNextFrame();
+	if (status < 0) {
+		return status;
+	}
+	display_frame_num_ = 0;
+	rewind_requested_ = false;
+	return 0;
 }
 
 int MovieDecoder_FFMpeg::DecodeNextFrame()
 {
 	// Add in a new FrameBuffer entry, and lock it immediately
-	frame_buffer_.emplace_back(std::make_unique<FrameHolder>());
+	{
+		std::lock_guard<std::mutex> guard(buffer_mutex_);
+		frame_buffer_.emplace_back(std::make_unique<FrameHolder>());
+	}
 	std::unique_lock<std::mutex> lock(frame_buffer_.back()->lock);
 	int status = SendPacketToBuffer();
 	if (status < 0) {
@@ -204,7 +267,10 @@ int MovieDecoder_FFMpeg::DecodeNextFrame()
 		// Release the mutex.
 		lock.unlock();
 
-		frame_buffer_.pop_back(); // Don't display an EoF frame.
+		{
+			std::lock_guard<std::mutex> guard(buffer_mutex_);
+			frame_buffer_.pop_back(); // Don't display an EoF frame.
+		}
 		// If we had to approximate the number of frames, set the actual
 		// total number of frames. This is benign even if we did have an
 		// accurate frame count at the start.
@@ -224,7 +290,27 @@ int MovieDecoder_FFMpeg::DecodeMovie()
 	// The first frame expected to be decoded and drawn already,
 	// that is handled by MovieTexture_Generic::Init().
 	int frame_num = 0;
-	while (!end_of_file_) {
+	while (true) {
+		if (cancel_) {
+			return -2;
+		}
+		if (rewind_requested_) {
+			int status = ResetToStart();
+			if (status < 0) {
+				return status;
+			}
+			frame_num = 0;
+			continue;
+		}
+		ReleaseOldFrames();
+		// Done, or far enough ahead of the display: wait. (The thread stays
+		// around so a looping movie can be decoded again.)
+		if (end_of_file_ ||
+			static_cast<int>(frame_buffer_.size()) - display_frame_num_ >= kMaxFramesAhead) {
+			std::this_thread::sleep_for(4ms);
+			continue;
+		}
+
 		// This wake up time could be tied to the RageTimer, but as it doesn't
 		// need to sync with other parts of ITGm, using chrono is fine.
 		// The 1ms time here is arbitrary, and means that the game will decode
@@ -250,7 +336,6 @@ int MovieDecoder_FFMpeg::DecodeMovie()
 
 		std::this_thread::sleep_until(wake_up);
 	}
-	return 0;
 }
 
 int MovieDecoder_FFMpeg::SendPacketToBuffer()
@@ -361,10 +446,18 @@ int MovieDecoder_FFMpeg::DecodePacketInBuffer() {
 }
 
 bool MovieDecoder_FFMpeg::SkipNextFrame() {
-	if (display_frame_num_ > (total_frames_ - 1)) {
+	if (rewind_requested_ || display_frame_num_ > (total_frames_ - 1)) {
 		return true;
 	}
-	if (frame_buffer_[display_frame_num_]->skip) {
+	bool skip;
+	{
+		std::lock_guard<std::mutex> guard(buffer_mutex_);
+		if (display_frame_num_ >= static_cast<int>(frame_buffer_.size())) {
+			return true;
+		}
+		skip = frame_buffer_[display_frame_num_]->skip;
+	}
+	if (skip) {
 		display_frame_num_++;
 		return true;
 	}
@@ -394,8 +487,19 @@ bool MovieDecoder_FFMpeg::GetFrame(RageSurface* pSurface)
 		}
 	}
 
+	avcodec::AVFrame* src;
+	{
+		std::lock_guard<std::mutex> guard(buffer_mutex_);
+		if (display_frame_num_ >= static_cast<int>(frame_buffer_.size())) {
+			return false;
+		}
+		src = frame_buffer_[display_frame_num_]->frame;
+	}
+	if (src->data[0] == nullptr) {
+		return false; // picture already freed; never expected
+	}
 	avcodec::sws_scale(av_sws_context_,
-		frame_buffer_[display_frame_num_]->frame->data, frame_buffer_[display_frame_num_]->frame->linesize, 0, GetHeight(),
+		src->data, src->linesize, 0, GetHeight(),
 		pict.data, pict.linesize);
 
 	// Don't advance the frame number past the (potential) end of the buffer.
@@ -504,7 +608,7 @@ RString MovieDecoder_FFMpeg::Open(RString sFile)
 			* (av_stream_->avg_frame_rate.num) / (av_stream_->avg_frame_rate.den) / (1000000);
 		LOG->Trace("Number of frames provided is inaccurate, estimating.");
 	}
-	LOG->Trace("Number of frames detected: %i", total_frames_);
+	LOG->Trace("Number of frames detected: %i", total_frames_.load());
 
 	return RString();
 }
@@ -554,6 +658,10 @@ void MovieDecoder_FFMpeg::Close()
 
 void MovieDecoder_FFMpeg::Rewind()
 {
+	std::lock_guard<std::mutex> guard(buffer_mutex_);
+	if (released_any_) {
+		rewind_requested_ = true; // the decoding thread starts over
+	}
 	display_frame_num_ = 0;
 }
 

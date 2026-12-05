@@ -21,6 +21,9 @@ namespace avcodec
 	}
 };
 
+#include <atomic>
+#include <mutex>
+
 #define STEPMANIA_FFMPEG_BUFFER_SIZE 4096
 static const int kSwsFlags = SWS_BICUBIC; // XXX: Reasonable default?
 
@@ -131,23 +134,38 @@ private:
 	avcodec::AVCodecContext* av_stream_codec_;
 
 	avcodec::AVFormatContext* av_format_context_;
-	int display_frame_num_;
-	int total_frames_; // Total number of frames in the movie.
+	std::atomic<int> display_frame_num_;
+	std::atomic<int> total_frames_; // Total number of frames in the movie.
 
 	unsigned char* av_buffer_;
 	avcodec::AVIOContext* av_io_context_;
 
-	// The movie buffer.
+	// The movie buffer. Only the decoding thread adds or removes entries; it
+	// does so under buffer_mutex_, which the display side also takes while
+	// it looks entries up (a growing vector moves its storage).
 	std::vector<std::unique_ptr<FrameHolder>> frame_buffer_;
+	mutable std::mutex buffer_mutex_;
+
+	// Decoded pictures are big (about 3MB per 1080p frame), so only a short
+	// window is kept: the decoder stays at most this many frames ahead of
+	// the display, and frees pictures once they have been shown.
+	static const int kMaxFramesAhead = 30;
+	int release_upto_ = 0;      // frames below this have had their data freed
+	bool released_any_ = false; // guarded by buffer_mutex_
+	// Set by Rewind() when frames were freed: the decoding thread seeks back
+	// to the start and decodes again.
+	std::atomic<bool> rewind_requested_{false};
+	void ReleaseOldFrames();
+	int ResetToStart();
 
 	int current_packet_offset_;
 
 	// 0 = no EOF
 	// 1 = EOF while decoding
-	int end_of_file_;
+	std::atomic<int> end_of_file_;
 
 	// If true, received a cancel signal from the MovieTexture.
-	bool cancel_ = false;
+	std::atomic<bool> cancel_{false};
 	bool first_frame_ = true;
 };
 
