@@ -1,6 +1,8 @@
 #include "global.h"
 #include "archutils/SDL/ExternalFolders.h"
 #include "archutils/SDL/SDLPlatform.h"
+#include "archutils/SDL/ArchiveImport.h"
+#include "archutils/SDL/TouchDeck.h"
 #include "RageFileManager.h"
 #include "RageUtil.h"
 #include "ScreenManager.h"
@@ -254,6 +256,130 @@ static void ShowPicker()
 	[vc presentViewController:picker animated:YES completion:nil];
 }
 
+// ---------------------------------------------------------------------------
+// Song archives
+
+static bool g_bSongReloadRequested = false;
+
+bool ExternalFolders::SongReloadRequested() { return g_bSongReloadRequested; }
+void ExternalFolders::ClearSongReloadRequest() { g_bSongReloadRequested = false; }
+
+static std::string DocumentsPath()
+{
+	NSURL *url = [[NSFileManager defaultManager] URLForDirectory:NSDocumentDirectory inDomain:NSUserDomainMask
+		appropriateForURL:nil create:YES error:nil];
+	return url ? std::string( url.fileSystemRepresentation ) : std::string();
+}
+
+void ExternalFolders::ImportArchivesAtStartup( const std::function<void(const std::string &)> &progress )
+{
+	if( !ArchiveImport::IsAvailable() )
+		return;
+	const std::string docs = DocumentsPath();
+	if( docs.empty() )
+		return;
+	std::vector<std::string> errors;
+	const int iSongs = ArchiveImport::ImportFolders( { docs, docs + "/Songs" }, docs + "/Songs",
+		docs + "/Imported Archives", progress, &errors );
+	if( iSongs > 0 )
+		NSLog( @"StepMania: imported %d songs from archives", iSongs );
+	for( const std::string &e : errors )
+		NSLog( @"StepMania: archive not imported: %s", e.c_str() );
+}
+
+static NSArray<UTType *> *ArchiveTypes()
+{
+	NSMutableArray<UTType *> *types = [NSMutableArray arrayWithObject:UTTypeZIP];
+	for( NSString *ext in @[ @"rar", @"smzip", @"7z" ] )
+	{
+		UTType *t = [UTType typeWithFilenameExtension:ext];
+		if( t )
+			[types addObject:t];
+	}
+	return types;
+}
+
+static void ImportPickedArchives( NSArray<NSURL *> *urls )
+{
+	const std::string songs = DocumentsPath() + "/Songs";
+	std::vector<std::string> paths;
+	for( NSURL *url in urls )
+		paths.push_back( url.fileSystemRepresentation );
+
+	TouchDeck::SetLoadingText( "Unpacking..." );
+	dispatch_async( dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+		int iSongs = 0, iArchives = 0;
+		std::string sErrors;
+		for( const std::string &p : paths )
+		{
+			ArchiveImport::Result res = ArchiveImport::ImportArchive( p, songs, []( const std::string &s ) {
+				std::string copy = s;
+				dispatch_async( dispatch_get_main_queue(), ^{ TouchDeck::SetLoadingText( copy ); } );
+			} );
+			if( res.sError.empty() )
+			{
+				iSongs += res.iSongs;
+				++iArchives;
+			}
+			else
+			{
+				sErrors += "\n" + std::string( [NSString stringWithUTF8String:p.c_str()].lastPathComponent.UTF8String ) + ": " + res.sError;
+			}
+			// The picker gave us a private copy; don't keep it around.
+			[[NSFileManager defaultManager] removeItemAtPath:[NSString stringWithUTF8String:p.c_str()] error:nil];
+		}
+		dispatch_async( dispatch_get_main_queue(), ^{
+			TouchDeck::SetLoadingText( "" );
+			UIViewController *vc = PresentingController();
+			if( vc == nil )
+				return;
+			NSString *msg = [NSString stringWithFormat:@"Added %d song%s from %d archive%s.%s",
+				iSongs, iSongs == 1 ? "" : "s", iArchives, iArchives == 1 ? "" : "s",
+				sErrors.empty() ? "" : ("\n\nNot imported:" + sErrors).c_str()];
+			UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Import finished"
+				message:msg preferredStyle:UIAlertControllerStyleAlert];
+			if( iSongs > 0 )
+			{
+				[alert addAction:[UIAlertAction actionWithTitle:@"Reload songs now" style:UIAlertActionStyleDefault
+					handler:^(UIAlertAction *action) { g_bSongReloadRequested = true; }]];
+				[alert addAction:[UIAlertAction actionWithTitle:@"Later" style:UIAlertActionStyleCancel handler:nil]];
+			}
+			else
+				[alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
+			[vc presentViewController:alert animated:YES completion:nil];
+		} );
+	} );
+}
+
+@interface SMArchivePickerDelegate : NSObject <UIDocumentPickerDelegate>
+@end
+
+@implementation SMArchivePickerDelegate
+- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls
+{
+	if( urls.count )
+		ImportPickedArchives( urls );
+}
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller { }
+@end
+
+static SMArchivePickerDelegate *g_ArchivePickerDelegate = nil;
+
+static void ShowArchivePicker()
+{
+	UIViewController *vc = PresentingController();
+	if( vc == nil )
+		return;
+	// asCopy: iOS hands us our own copy (downloading it from iCloud first).
+	UIDocumentPickerViewController *picker =
+		[[UIDocumentPickerViewController alloc] initForOpeningContentTypes:ArchiveTypes() asCopy:YES];
+	picker.allowsMultipleSelection = YES;
+	if( g_ArchivePickerDelegate == nil )
+		g_ArchivePickerDelegate = [SMArchivePickerDelegate new];
+	picker.delegate = g_ArchivePickerDelegate;
+	[vc presentViewController:picker animated:YES completion:nil];
+}
+
 void ExternalFolders::ShowManager()
 {
 	UIViewController *vc = PresentingController();
@@ -269,6 +395,9 @@ void ExternalFolders::ShowManager()
 
 	[sheet addAction:[UIAlertAction actionWithTitle:@"Link a folder…" style:UIAlertActionStyleDefault
 		handler:^(UIAlertAction *action) { ShowPicker(); }]];
+	if( ArchiveImport::IsAvailable() )
+		[sheet addAction:[UIAlertAction actionWithTitle:@"Import song archives (.zip / .rar)…" style:UIAlertActionStyleDefault
+			handler:^(UIAlertAction *action) { ShowArchivePicker(); }]];
 
 	for( NSUInteger i = 0; i < bookmarks.count; ++i )
 	{

@@ -3,6 +3,7 @@
 #include "RageUtil.h"
 #include "archutils/SDL/SDLPlatform.h"
 #include "archutils/SDL/TouchDeck.h"
+#include "archutils/SDL/ExternalFolders.h"
 #include "PrefsManager.h"
 
 #include <cmath>
@@ -35,6 +36,12 @@ RString LoadingWindow_SDL::Init()
 		if( std::abs(PREFSMAN->m_fDisplayAspectRatio.Get() - fAspect) > 0.005f )
 			PREFSMAN->m_fDisplayAspectRatio.Set( fAspect );
 	}
+	// Unpack any .zip/.rar song archives dropped into the app's folder.
+	ExternalFolders::ImportArchivesAtStartup( [this]( const std::string &s ) {
+		m_sText = s;
+		Refresh();
+	} );
+
 	m_sText = "Loading...";
 	Refresh();
 	return RString();

@@ -18,6 +18,9 @@ void TouchDeck::SetKeyboardBar( bool, int, int ) { }
 bool ExternalFolders::IsAvailable() { return false; }
 void ExternalFolders::MountAll() { }
 void ExternalFolders::ShowManager() { }
+void ExternalFolders::ImportArchivesAtStartup( const std::function<void(const std::string &)> & ) { }
+bool ExternalFolders::SongReloadRequested() { return false; }
+void ExternalFolders::ClearSongReloadRequest() { }
 
 /*
  * (c) 2026 StepMania iOS port contributors

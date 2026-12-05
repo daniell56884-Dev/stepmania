@@ -191,6 +191,11 @@ if(WIN32)
   endif()
 elseif(SM_IOS)
   target_compile_definitions("${SM_EXE_NAME}" PRIVATE IOS UNIX HAVE_SDL HAVE_LIBPTHREAD CPU_AARCH64)
+  # libarchive (built by ios/build.sh) unpacks .zip/.rar song archives.
+  if(SM_LIBARCHIVE_PREFIX)
+    target_compile_definitions("${SM_EXE_NAME}" PRIVATE HAVE_LIBARCHIVE)
+    target_include_directories("${SM_EXE_NAME}" PRIVATE "${SM_LIBARCHIVE_PREFIX}/include")
+  endif()
   target_compile_definitions("${SM_EXE_NAME}" PRIVATE GL_SILENCE_DEPRECATION)
   set(SM_IOS_BUNDLE_ID "org.stepmania.StepMania" CACHE STRING "iOS bundle identifier")
   # Build number (GitHub Actions run number), shown as e.g. "5.1.16 (16)".
@@ -438,6 +443,9 @@ elseif(SM_IOS)
               "-Wl,-force_load,${SM_GL4ES_LIBRARY}"
               "-Wl,-alias_list,${SM_GL4ES_ALIASES}"
               "iconv")
+  if(SM_LIBARCHIVE_PREFIX)
+    list(APPEND SMDATA_LINK_LIB "${SM_LIBARCHIVE_PREFIX}/lib/libarchive.a" "z" "bz2")
+  endif()
   if(WITH_FFMPEG)
     list(APPEND SMDATA_LINK_LIB
                 "${SM_FFMPEG_LIB}/libavformat.a"

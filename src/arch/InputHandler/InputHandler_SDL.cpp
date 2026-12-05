@@ -583,6 +583,13 @@ void InputHandler_SDL::Update()
 	UpdateDeck();
 	ApplyLayoutIfNeeded();
 
+	// Songs were imported from the folders menu: reload the list (not mid-song).
+	if( ExternalFolders::SongReloadRequested() && !InGameplay() && SCREENMAN != nullptr )
+	{
+		ExternalFolders::ClearSongReloadRequest();
+		SCREENMAN->SetNewScreen( "ScreenReloadSongs" );
+	}
+
 	InputHandler::UpdateTimer();
 }
 

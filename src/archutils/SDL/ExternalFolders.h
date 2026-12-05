@@ -12,6 +12,9 @@
 #ifndef EXTERNAL_FOLDERS_H
 #define EXTERNAL_FOLDERS_H
 
+#include <functional>
+#include <string>
+
 namespace ExternalFolders
 {
 	bool IsAvailable();
@@ -19,6 +22,14 @@ namespace ExternalFolders
 	void MountAll();
 	/* Show the "add / remove linked folders" menu. */
 	void ShowManager();
+
+	/* Unpack song archives (.zip/.rar) that were copied into the app's
+	 * Documents (or its Songs folder) into Songs. Called before songs load. */
+	void ImportArchivesAtStartup( const std::function<void(const std::string &)> &progress );
+	/* Set after archives were imported from the menu: the song list should be
+	 * reloaded once it is safe to do so. */
+	bool SongReloadRequested();
+	void ClearSongReloadRequest();
 }
 
 #endif

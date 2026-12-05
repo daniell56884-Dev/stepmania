@@ -103,6 +103,34 @@ else
 	echo "== FFmpeg source not checked out; building without movie backgrounds"
 fi
 
+# --- 2c. libarchive (unpacking .zip/.rar song archives), static ----------------
+LA_PREFIX="$WORK/libarchive-install"
+if [ ! -f "$LA_PREFIX/lib/libarchive.a" ]; then
+	rm -rf libarchive-src libarchive-build
+	git clone -q --depth 1 --branch v3.8.9 https://github.com/libarchive/libarchive.git libarchive-src
+	cmake -S libarchive-src -B libarchive-build -G Ninja \
+		-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_ARCHITECTURES=arm64 \
+		-DCMAKE_OSX_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
+		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$LA_PREFIX" \
+		-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
+		-DBUILD_SHARED_LIBS=OFF -DENABLE_TEST=OFF \
+		-DENABLE_TAR=OFF -DENABLE_CPIO=OFF -DENABLE_CAT=OFF -DENABLE_UNZIP=OFF \
+		-DENABLE_OPENSSL=OFF -DENABLE_MBEDTLS=OFF -DENABLE_NETTLE=OFF \
+		-DENABLE_LIBB2=OFF -DENABLE_LZ4=OFF -DENABLE_LZO=OFF -DENABLE_LZMA=OFF \
+		-DENABLE_ZSTD=OFF -DENABLE_LIBXML2=OFF -DENABLE_EXPAT=OFF -DENABLE_PCREPOSIX=OFF \
+		-DENABLE_PCRE2POSIX=OFF -DENABLE_LIBGCC=OFF -DENABLE_CNG=OFF -DENABLE_ICONV=OFF \
+		-DENABLE_ACL=OFF -DENABLE_XATTR=OFF -DENABLE_WIN32_XMLLITE=OFF \
+		-DENABLE_ZLIB=ON -DENABLE_BZip2=ON \
+		> "$WORK/libarchive-configure.log" 2>&1 || {
+			echo "libarchive configure failed:"; tail -60 "$WORK/libarchive-configure.log"; exit 1; }
+	cmake --build libarchive-build --target archive_static > "$WORK/libarchive-build.log" 2>&1 || {
+		echo "libarchive build failed:"; grep -E "error" "$WORK/libarchive-build.log" | head -40; tail -30 "$WORK/libarchive-build.log"; exit 1; }
+	mkdir -p "$LA_PREFIX/lib" "$LA_PREFIX/include"
+	cp "$(find libarchive-build -name 'libarchive*.a' | head -1)" "$LA_PREFIX/lib/libarchive.a"
+	cp libarchive-src/libarchive/archive.h libarchive-src/libarchive/archive_entry.h "$LA_PREFIX/include/"
+fi
+echo "== libarchive: $(ls -la "$LA_PREFIX/lib/libarchive.a" | awk '{print $5}') bytes"
+
 # --- 3. StepMania -------------------------------------------------------------
 cmake -S "$ROOT" -B sm-build -G Xcode "${COMMON_IOS_ARGS[@]}" \
 	-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
@@ -113,7 +141,7 @@ cmake -S "$ROOT" -B sm-build -G Xcode "${COMMON_IOS_ARGS[@]}" \
 	-DSM_GL4ES_ALIASES="$WORK/gl4es-aliases.txt" \
 	-DSM_IOS_BUNDLE_ID="$BUNDLE_ID" \
 	-DSM_IOS_BUILD_NUMBER="${GITHUB_RUN_NUMBER:-0}" \
-	-DWITH_FFMPEG="$WITH_FFMPEG" -DSM_FFMPEG_PREFIX="$FF_PREFIX" -DWITH_MINIMAID=OFF
+	-DWITH_FFMPEG="$WITH_FFMPEG" -DSM_FFMPEG_PREFIX="$FF_PREFIX" -DSM_LIBARCHIVE_PREFIX="$LA_PREFIX" -DWITH_MINIMAID=OFF
 set +e
 cmake --build sm-build --config "$CONFIG" --target StepMania -- -sdk iphoneos -quiet \
 	-IDEBuildingContinueBuildingAfterErrors=YES > "$WORK/xcodebuild.log" 2>&1
