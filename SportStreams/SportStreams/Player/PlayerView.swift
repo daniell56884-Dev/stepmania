@@ -34,8 +34,10 @@ struct PlayerView: UIViewControllerRepresentable {
         Coordinator(controller: controller)
     }
 
+    // AVKit's delegate protocol isn't main-actor annotated in the SDK, but AVKit
+    // always calls it on the main thread; @preconcurrency checks that at run time.
     @MainActor
-    final class Coordinator: NSObject, AVPlayerViewControllerDelegate {
+    final class Coordinator: NSObject, @preconcurrency AVPlayerViewControllerDelegate {
         var controller: PlayerController
 
         init(controller: PlayerController) {
