@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct SportStreamsApp: App {
-    @State private var feed = FeedStore(provider: MockFeedProvider())
+    @State private var feed = FeedStore()
     @State private var playerController = PlayerController()
     @Environment(\.scenePhase) private var scenePhase
 

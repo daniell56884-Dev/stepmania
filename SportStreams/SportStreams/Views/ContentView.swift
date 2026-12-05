@@ -32,6 +32,6 @@ struct ContentView: View {
 
 #Preview {
     ContentView()
-        .environment(FeedStore(provider: MockFeedProvider(latency: .zero)))
+        .environment(FeedStore(mockProvider: MockFeedProvider(latency: .zero)))
         .environment(PlayerController())
 }

@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-05T18:00:00Z",
+  "categories": [
+    {
+      "id": "football",
+      "name": "Football",
+      "symbolName": "soccerball",
+      "events": [
+        {
+          "id": "fb-101",
+          "title": "Matchday 14",
+          "homeTeam": "Riverside FC",
+          "awayTeam": "Northgate United",
+          "league": "Premier Test League",
+          "startTime": "2026-12-05T17:30:00Z",
+          "isLive": true,
+          "streams": [
+            {
+              "id": "fb-101-main",
+              "label": "Main · Live",
+              "url": "https://cph-p2p-msl.akamaized.net/hls/live/2000341/test/master.m3u8"
+            },
+            {
+              "id": "fb-101-backup",
+              "label": "Backup · fMP4",
+              "url": "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8",
+              "headers": {
+                "User-Agent": "SportStreams/1.0 (iOS)",
+                "Referer": "https://example.com/"
+              }
+            }
+          ]
+        },
+        {
+          "id": "fb-102",
+          "title": "Cup Quarter-final",
+          "homeTeam": "Harbor City",
+          "awayTeam": "Old Mill Athletic",
+          "league": "National Test Cup",
+          "startTime": "2026-12-06T19:45:00.000Z",
+          "isLive": false,
+          "streams": [
+            {
+              "id": "fb-102-main",
+              "label": "Main · TS",
+              "url": "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_ts/master.m3u8",
+              "headers": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "basketball",
+      "name": "Basketball",
+      "symbolName": "basketball",
+      "events": [
+        {
+          "id": "bb-201",
+          "title": "Regular Season",
+          "homeTeam": "Metro Comets",
+          "awayTeam": "Lakeshore Waves",
+          "league": "Test Basketball Association",
+          "startTime": "2026-12-05T17:50:00Z",
+          "isLive": true,
+          "streams": [
+            {
+              "id": "bb-201-main",
+              "label": "Main · 16:9",
+              "url": "https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_16x9/bipbop_16x9_variant.m3u8"
+            },
+            {
+              "id": "bb-201-http",
+              "label": "Local/HTTP · 4:3",
+              "url": "http://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8"
+            }
+          ]
+        },
+        {
+          "id": "bb-202",
+          "title": "Regular Season",
+          "homeTeam": "Desert Hawks",
+          "awayTeam": "Capital Kings",
+          "league": "Test Basketball Association",
+          "startTime": "2026-12-07T01:00:00Z",
+          "isLive": false,
+          "streams": [
+            {
+              "id": "bb-202-main",
+              "label": "Main",
+              "url": "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tennis",
+      "name": "Tennis",
+      "symbolName": "tennis.racket",
+      "events": [
+        {
+          "id": "tn-301",
+          "title": "Semi-final",
+          "homeTeam": "A. Novak",
+          "awayTeam": "R. Silva",
+          "league": "Test Open",
+          "startTime": "2026-12-05T16:45:00Z",
+          "isLive": true,
+          "streams": [
+            {
+              "id": "tn-301-centre",
+              "label": "Centre Court",
+              "url": "https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8"
+            },
+            {
+              "id": "tn-301-cam",
+              "label": "Court Cam",
+              "url": "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "motorsport",
+      "name": "Motorsport",
+      "symbolName": "flag.checkered",
+      "events": [
+        {
+          "id": "ms-401",
+          "title": "Grand Prix · Qualifying",
+          "homeTeam": "Grid",
+          "awayTeam": "Clock",
+          "league": "Test Racing Series",
+          "startTime": "2026-12-06T14:00:00Z",
+          "isLive": false,
+          "streams": [
+            {
+              "id": "ms-401-world",
+              "label": "World Feed",
+              "url": "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8"
+            },
+            {
+              "id": "ms-401-onboard",
+              "label": "Onboard",
+              "url": "https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8",
+              "headers": {
+                "User-Agent": "SportStreams/1.0 (iOS)",
+                "Referer": "https://example.com/"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

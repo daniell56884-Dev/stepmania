@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct EventListView: View {
+    @Environment(FeedStore.self) private var feed
     let category: SportCategory
     @Binding var selection: MatchEvent.ID?
 
@@ -22,6 +23,7 @@ struct EventListView: View {
             }
         }
         .navigationTitle(category.name)
+        .refreshable { await feed.load(forceReload: true) }
         .overlay {
             if category.events.isEmpty {
                 ContentUnavailableView("No matches", systemImage: category.symbolName)
