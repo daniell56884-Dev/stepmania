@@ -525,7 +525,8 @@ endif()
 target_link_libraries("${SM_EXE_NAME}" ${SMDATA_LINK_LIB})
 
 list(APPEND SM_INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}
-            "${SM_GENERATED_SRC_DIR}")
+            "${SM_GENERATED_SRC_DIR}"
+            "${SM_EXTERN_DIR}/dr_libs")
 
 if(SM_IOS)
   list(APPEND SM_INCLUDE_DIRS "archutils/Unix")

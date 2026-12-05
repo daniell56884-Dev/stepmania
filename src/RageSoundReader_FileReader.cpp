@@ -11,6 +11,7 @@
 #include "RageSoundReader_WAV.h"
 #include "RageSoundReader_MP3.h"
 #include "RageSoundReader_Vorbisfile.h"
+#include "RageSoundReader_FLAC.h"
 
 RageSoundReader_FileReader *RageSoundReader_FileReader::TryOpenFile( RageFileBasic *pFile, RString &error, RString format, bool &bKeepTrying )
 {
@@ -24,6 +25,9 @@ RageSoundReader_FileReader *RageSoundReader_FileReader::TryOpenFile( RageFileBas
 
 	if( !format.CompareNoCase("oga") || !format.CompareNoCase("ogg") )
 		Sample = new RageSoundReader_Vorbisfile;
+
+	if( !format.CompareNoCase("flac") )
+		Sample = new RageSoundReader_FLAC;
 
 	if( !Sample )
 		return nullptr;
